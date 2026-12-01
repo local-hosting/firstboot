@@ -11,7 +11,6 @@ import {
 
 const PACKAGE_NAME = 'foothold'
 const POSTINSTALL = 'foothold consumer-install'
-/** Convenience aliases — prefer calling `foothold` directly; strip on adopt. */
 const RETIRED_SCRIPT_NAMES = ['registry:ensure', 'deps:install'] as const
 const SKIP_REPO_NAMES = new Set(['foothold', 'node_modules'])
 const RETIRED_DEP_NAMES = ['@westlane/dev-registry'] as const
@@ -37,10 +36,7 @@ export type AdoptOptions = {
   dependency: string
   parents: ResolvedAdoptParent[]
   dryRun?: boolean
-  /**
-   * Legacy: copy parent scopes into each repo as `consumer-scopes.json`.
-   * Default false — desk scopes live above repos (walk-up / FOOTHOLD_SCOPES_PATH / XDG).
-   */
+  /** Opt-in: copy parent scopes into the repo as `consumer-scopes.json`. */
   copyScopes?: boolean
   forceScopes?: boolean
   /** When set with `portal:` dependency, resolve relative portal from this checkout. */
@@ -105,7 +101,6 @@ function patchPackageJson(
     }
   }
 
-  // Desk scopes are preferred; do not write consumerInstall.manifest pointers.
   if (pkg.consumerInstall) {
     delete pkg.consumerInstall
     changed = true

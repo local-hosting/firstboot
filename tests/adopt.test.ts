@@ -29,7 +29,7 @@ describe('adopt config', () => {
     expect(parent?.root).toBe(join(base, 'org'))
   })
 
-  it('writes semver dependency without copying scopes (desk-above-repos)', () => {
+  it('writes semver dependency without copying scopes', () => {
     const base = mkdtempSync(join(tmpdir(), 'foothold-adopt-repo-'))
     const scopes = join(base, 'scopes.json')
     writeFileSync(scopes, '{"probePackages":[],"scopes":{}}')

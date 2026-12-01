@@ -36,11 +36,7 @@ const CI_CANDIDATES = [
   'TRUSTBASE_CI_NPM_TOKEN',
 ] as const
 
-/**
- * Resolve a GitHub Packages token.
- * `FOOTHOLD_PREFER_HOMENPMRC=1` — try ~/.npmrc before env/gh (publish: write-scoped login
- * often lives in npmrc while GH_PAT is read-only).
- */
+/** Resolve a GitHub Packages token. `FOOTHOLD_PREFER_HOMENPMRC=1` tries ~/.npmrc first. */
 export function readGitHubPackagesToken(env: NodeJS.ProcessEnv = process.env): string | null {
   const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === '1'
 

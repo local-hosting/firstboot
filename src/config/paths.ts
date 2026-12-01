@@ -65,11 +65,7 @@ export function userConsumerScopesCandidates(
   ]
 }
 
-/**
- * Walk parents of `repoRoot` for desk layouts:
- *   <desk>/.github/foothold/consumer-scopes.json
- *   <desk>/foothold/consumer-scopes.json
- */
+/** Walk parents for `<desk>/.github/foothold/` or `<desk>/foothold/` scopes. */
 export function deskConsumerScopesCandidates(
   repoRoot: string,
   maxLevels = 8,
@@ -88,12 +84,7 @@ export function deskConsumerScopesCandidates(
   return found
 }
 
-/**
- * Resolve scopes: explicit → env → walk-up desk → user XDG → package.json → repo override.
- * Desk/org state lives above repos; a repo file is only a rare override.
- * Org-folder sibling linking works without a scopes file; scopes are for
- * registry auth, monorepos, and package overrides.
- */
+/** Resolve scopes: explicit → env → desk walk-up → XDG → package.json → repo file. */
 export function resolveConsumerScopesPath(
   repoRoot: string,
   env: NodeJS.ProcessEnv = process.env,

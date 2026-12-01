@@ -1,13 +1,7 @@
 # GitHub Actions examples
 
-| Path | Use |
-|------|-----|
-| [`workflows/foothold-install.yml`](./workflows/foothold-install.yml) | CI install (registry) |
-| [`workflows/foothold-scan.yml`](./workflows/foothold-scan.yml) | Token leak scan |
-| [`../../.github/actions/install`](../../.github/actions/install) | `uses: westlane/foothold/.github/actions/install@main` |
-| [`../../.github/actions/scan`](../../.github/actions/scan) | `uses: westlane/foothold/.github/actions/scan@main` |
-
-```yaml
-- uses: westlane/foothold/.github/actions/install@main
-- uses: westlane/foothold/.github/actions/scan@main
-```
+| Path | Role |
+|------|------|
+| [`../../.github/actions/install`](../../.github/actions/install) | Install |
+| [`../../.github/actions/scan`](../../.github/actions/scan) | Token scan |
+| [`workflows/`](./workflows/) | Full workflow samples |

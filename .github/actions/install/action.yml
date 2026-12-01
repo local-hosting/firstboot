@@ -1,12 +1,10 @@
 # Composite — CI install via foothold.
 # Consumers: uses: westlane/foothold/.github/actions/install@main
-# Single-repo CI needs no CONSUMER_REGISTRY_ONLY (no siblings on disk).
-# Set registry-only: true only when siblings are checked out but must use the registry.
 name: foothold install
 description: Run foothold install with packages auth from GITHUB_TOKEN
 inputs:
   registry-only:
-    description: Set CONSUMER_REGISTRY_ONLY=1 (skip sibling portals when they exist on disk)
+    description: Set CONSUMER_REGISTRY_ONLY=1 (skip local checkouts when present)
     required: false
     default: 'false'
   immutable:
