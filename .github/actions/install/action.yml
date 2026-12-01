@@ -33,6 +33,14 @@ runs:
       run: |
         set -euo pipefail
         export NODE_AUTH_TOKEN="${INPUT_TOKEN:-$GITHUB_TOKEN}"
+        # Persist for later job steps (`yarn ci`, publish) that read committed .yarnrc.yml.
+        if [[ -n "${GITHUB_ENV:-}" ]]; then
+          {
+            echo "NODE_AUTH_TOKEN<<FOOTHOLD_EOF"
+            printf '%s\n' "${NODE_AUTH_TOKEN}"
+            echo "FOOTHOLD_EOF"
+          } >> "${GITHUB_ENV}"
+        fi
         # CI has no desk walk-up; use action-bundled scopes when none are configured.
         if [[ -z "${FOOTHOLD_SCOPES_PATH:-}${CONSUMER_SCOPES_PATH:-}" ]]; then
           export FOOTHOLD_SCOPES_PATH="${GITHUB_ACTION_PATH}/consumer-scopes.ci.json"

@@ -21,7 +21,7 @@ import {
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-OSYJT2B2.js";
+} from "./chunk-W4LO757Z.js";
 import {
   bundledExampleManifestPath,
   packageRootDir

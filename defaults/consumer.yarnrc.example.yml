@@ -3,5 +3,5 @@ nodeLinker: node-modules
 # npmScopes:
 #   my-org:
 #     npmRegistryServer: "https://npm.pkg.github.com"
-#     npmAuthToken: "${NODE_AUTH_TOKEN}"
+#     npmAuthToken: "${NODE_AUTH_TOKEN:-}"
 #     npmAlwaysAuth: true

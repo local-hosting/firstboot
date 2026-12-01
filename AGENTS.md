@@ -6,7 +6,7 @@
 - Do not write `consumerInstall` / `devRegistry` into product `package.json`.
 - Committed `package.json` stays semver; ephemeral `portal:` only during `foothold install` when a local checkout exists.
 - Registry files: `${NODE_AUTH_TOKEN}` / `${NPM_TOKEN}` placeholders only. Yarnrc: `${NODE_AUTH_TOKEN:-}` only.
-- CI: pin `westlane/foothold/.github/actions/install@<full-sha>` (+ `scan@<same-sha>`). The action runs **this repo’s committed `dist/cli.js` at that SHA** (lockstep — do not rely on a separate `npx foothold@x.y` pin). `permissions.packages: read` (or `write` for publish). Action sets `NODE_AUTH_TOKEN` from `github.token`.
+- CI: pin `westlane/foothold/.github/actions/install@<full-sha>` (+ `scan@<same-sha>`). The action runs **this repo’s committed `dist/cli.js` at that SHA** (lockstep — do not rely on a separate `npx foothold@x.y` pin). `permissions.packages: read` (or `write` for publish). Action sets `NODE_AUTH_TOKEN` from `github.token` and writes it to `$GITHUB_ENV` for later steps.
 - After CLI changes: `yarn build` and commit `dist/` (CI runs that committed CLI — no build required to execute). `yarn check:dist` only guards staleness. Actions may `npm install yaml@…` once for the runtime dep.
 - Do not default `CONSUMER_REGISTRY_ONLY` / `registry-only: true` on single-repo CI. Set only when local checkouts exist but must use the registry.
 - Do not set `YARN_NPM_AUTH_TOKEN` / `TF_PACKAGES_TOKEN` / `LOCAL_HOSTING_REPO_TOKEN` / `GH_PAT`.

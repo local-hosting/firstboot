@@ -101,6 +101,7 @@ function applyEnsureToProcess(env = process.env) {
 // src/registry/generate.ts
 import { parse, stringify } from "yaml";
 var NPM_AUTH_TOKEN_PLACEHOLDER = "${NODE_AUTH_TOKEN}";
+var YARN_AUTH_TOKEN_PLACEHOLDER = "${NODE_AUTH_TOKEN:-}";
 var DEFAULT_NPM_REGISTRY = "https://registry.npmjs.org/";
 var GITHUB_PACKAGES = "https://npm.pkg.github.com";
 function scopedRegistriesFromManifest(manifest) {
@@ -131,7 +132,7 @@ function buildYarnNpmScopes(manifest) {
     const key = scope.startsWith("@") ? scope.slice(1) : scope;
     npmScopes[key] = {
       npmRegistryServer: registry,
-      npmAuthToken: NPM_AUTH_TOKEN_PLACEHOLDER,
+      npmAuthToken: YARN_AUTH_TOKEN_PLACEHOLDER,
       npmAlwaysAuth: true
     };
   }
@@ -157,7 +158,7 @@ function mergeYarnrcYaml(existingYaml, manifest) {
     const registries = base.npmRegistries;
     registries[GITHUB_PACKAGES] = {
       ...registries[GITHUB_PACKAGES] ?? {},
-      npmAuthToken: NPM_AUTH_TOKEN_PLACEHOLDER,
+      npmAuthToken: YARN_AUTH_TOKEN_PLACEHOLDER,
       npmAlwaysAuth: true
     };
   }

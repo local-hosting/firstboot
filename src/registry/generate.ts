@@ -1,7 +1,14 @@
 import { parse, stringify } from 'yaml'
 import type { ConsumerScopesManifest } from '../types/consumer-scopes.js'
 
+/** .npmrc — Yarn/npm leave this unsubstituted unless the env var is set. */
 export const NPM_AUTH_TOKEN_PLACEHOLDER = '${NODE_AUTH_TOKEN}'
+/**
+ * .yarnrc.yml — Yarn 4 fails hard on unset `${VAR}`; `:-` keeps later
+ * `yarn ci` / scripts runnable when NODE_AUTH_TOKEN is only needed for fetches.
+ * Ephemeral install still replaces both forms via applyLiteralToken.
+ */
+export const YARN_AUTH_TOKEN_PLACEHOLDER = '${NODE_AUTH_TOKEN:-}'
 const DEFAULT_NPM_REGISTRY = 'https://registry.npmjs.org/'
 const GITHUB_PACKAGES = 'https://npm.pkg.github.com'
 
@@ -49,7 +56,7 @@ export function buildYarnNpmScopes(
     const key = scope.startsWith('@') ? scope.slice(1) : scope
     npmScopes[key] = {
       npmRegistryServer: registry,
-      npmAuthToken: NPM_AUTH_TOKEN_PLACEHOLDER,
+      npmAuthToken: YARN_AUTH_TOKEN_PLACEHOLDER,
       npmAlwaysAuth: true,
     }
   }
@@ -82,10 +89,10 @@ export function mergeYarnrcYaml(
       base.npmRegistries = {}
     }
     const registries = base.npmRegistries as Record<string, Record<string, unknown>>
-    // Always refresh token placeholder — stale `${NODE_AUTH_TOKEN:-}` breaks archive auth.
+    // Always refresh placeholder so committed/strict `${NODE_AUTH_TOKEN}` does not stick.
     registries[GITHUB_PACKAGES] = {
       ...(registries[GITHUB_PACKAGES] ?? {}),
-      npmAuthToken: NPM_AUTH_TOKEN_PLACEHOLDER,
+      npmAuthToken: YARN_AUTH_TOKEN_PLACEHOLDER,
       npmAlwaysAuth: true,
     }
   }
