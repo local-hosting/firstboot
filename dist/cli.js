@@ -28,7 +28,7 @@ import {
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-TXFSO3HT.js";
+} from "./chunk-T36XA5NV.js";
 import {
   bundledExampleBrandScanPath,
   bundledExampleDependencyPolicyPath,

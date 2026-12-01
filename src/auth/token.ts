@@ -32,8 +32,8 @@ const CI_CANDIDATES = [
   'NODE_AUTH_TOKEN',
   'NPM_TOKEN',
   'GH_PAT',
-  'TRUSTBASE_CI_GH_PAT',
-  'TRUSTBASE_CI_NPM_TOKEN',
+  'PLATFORM_CI_GH_PAT',
+  'PLATFORM_CI_NPM_TOKEN',
 ] as const
 
 /** Resolve a GitHub Packages token. `FOOTHOLD_PREFER_HOMENPMRC=1` tries ~/.npmrc first. */
