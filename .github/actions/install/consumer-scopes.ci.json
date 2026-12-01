@@ -3,13 +3,13 @@
   "registryOnlyEnv": ["CONSUMER_REGISTRY_ONLY"],
   "probePackages": [],
   "scopes": {
-    "@local-hosting": {
+    "@my-org": {
       "registry": "https://npm.pkg.github.com"
     },
-    "@twinfile": {
+    "@platform": {
       "registry": "https://npm.pkg.github.com"
     },
-    "@westlane": {
+    "@other": {
       "registry": "https://npm.pkg.github.com"
     }
   }

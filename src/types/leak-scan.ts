@@ -1,3 +1,5 @@
+import type { BrandScanManifest } from './brand-scan.js'
+
 export type LeakRuleId =
   | 'literal-npm-github-auth'
   | 'literal-auth-token'
@@ -5,6 +7,7 @@ export type LeakRuleId =
   | 'npm-access-token'
   | 'literal-env-token'
   | 'forbidden-path'
+  | 'product-brand'
 
 export type LeakFinding = {
   rule: LeakRuleId
@@ -20,6 +23,9 @@ export type LeakScanOptions = {
   staged?: boolean
   /** When set, only these paths relative to repoRoot (from `git ls-files`). */
   paths?: string[]
+  /** Loaded from desk/user brand-scan.json; omit to skip brand rules. */
+  brandScan?: BrandScanManifest | null
+  env?: NodeJS.ProcessEnv
 }
 
 export type LeakScanSummary = {

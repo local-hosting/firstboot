@@ -28,6 +28,9 @@ function bundledExampleYarnrcPath() {
 function bundledExampleDependencyPolicyPath() {
   return join(packageRootDir(), "defaults/dependency-policy.example.json");
 }
+function bundledExampleBrandScanPath() {
+  return join(packageRootDir(), "defaults/brand-scan.example.json");
+}
 function deskDependencyPolicyCandidates(repoRoot, maxLevels = 8) {
   const found = [];
   let dir = repoRoot;
@@ -204,11 +207,19 @@ function parseScopedPackageName(packageName) {
 function consumerOrgFolderName(repoRoot) {
   return basename(resolve2(repoRoot, ".."));
 }
+function orgFolderBasenames(scopeFolder) {
+  const bare = scopeFolder.startsWith("@") ? scopeFolder.slice(1) : scopeFolder;
+  return [bare, `@${bare}`];
+}
+function matchesOrgFolderBasename(parentBasename, scopeFolder) {
+  if (parentBasename === scopeFolder) return true;
+  return parentBasename === `@${scopeFolder}`;
+}
 function findOrgFolder(repoRoot, scopeFolder, maxDepth = 6) {
   let dir = resolve2(repoRoot);
   for (let i = 0; i < maxDepth; i++) {
     const parent = resolve2(dir, "..");
-    if (basename(parent) === scopeFolder) return parent;
+    if (matchesOrgFolderBasename(basename(parent), scopeFolder)) return parent;
     if (parent === dir) break;
     dir = parent;
   }
@@ -255,8 +266,12 @@ function resolvePackageRootFromOrgLayout(repoRoot, packageName) {
     const hit = resolveNamedPackageInCheckout(join2(orgFolder, shortName), packageName);
     if (hit) return hit;
   }
-  const crossOrg = resolve2(repoRoot, "../..", scopeFolder, shortName);
-  return resolveNamedPackageInCheckout(crossOrg, packageName);
+  for (const orgBasename of orgFolderBasenames(scopeFolder)) {
+    const crossOrg = resolve2(repoRoot, "../..", orgBasename, shortName);
+    const hit = resolveNamedPackageInCheckout(crossOrg, packageName);
+    if (hit) return hit;
+  }
+  return null;
 }
 function resolveRootFromEnv(env, key, defaultRel, repoRoot) {
   if (key && env[key]) return resolve2(env[key]);
@@ -367,6 +382,7 @@ export {
   packageRootDir,
   bundledExampleManifestPath,
   bundledExampleDependencyPolicyPath,
+  bundledExampleBrandScanPath,
   deskDependencyPolicyCandidates,
   resolveOrgScanConfigPath,
   resolveDependencyPolicyPath,

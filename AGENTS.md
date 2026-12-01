@@ -11,8 +11,10 @@
 - CI: pin `westlane/foothold/.github/actions/install@<full-sha>` (+ `scan@<same-sha>`). The action runs **this repo’s committed `dist/cli.js` at that SHA** (lockstep — do not rely on a separate `npx foothold@x.y` pin). `permissions.packages: read` (or `write` for publish). Action sets `NODE_AUTH_TOKEN` from `github.token` and writes it to `$GITHUB_ENV` for later steps.
 - After CLI changes: `yarn build` and commit `dist/` (CI runs that committed CLI — no build required to execute). `yarn check:dist` only guards staleness. Actions may `npm install yaml@…` once for the runtime dep.
 - Do not default `CONSUMER_REGISTRY_ONLY` / `registry-only: true` on single-repo CI. Set only when local checkouts exist but must use the registry.
-- Do not set `YARN_NPM_AUTH_TOKEN` / `TF_PACKAGES_TOKEN` / `LOCAL_HOSTING_REPO_TOKEN` / `GH_PAT`.
-- Brand/org templates stay in local `brands/` (gitignored), never in published `defaults/`.
+- Do not set `YARN_NPM_AUTH_TOKEN` / `TF_PACKAGES_TOKEN` / org-specific `*_REPO_TOKEN` aliases / `GH_PAT`.
+- Brand/org templates and product-name deny lists stay in local `brands/` (gitignored) or **user** `~/.config/foothold/brand-scan.json` (desk `.github/foothold/brand-scan.json` / `FOOTHOLD_BRAND_SCAN_PATH`). Never in published `defaults/` or tests — CI uses allowlisted placeholder scopes only (`tests/lib/placeholder-scopes.ts`).
+- `foothold scan` always checks token leaks; brand rules run only when a brand-scan manifest resolves (needles stay outside the foothold package).
+- Do not commit product org names or forbidden-brand inventories (no brand literals in git history).
 - Tests isolate `XDG_CONFIG_HOME` / `HOME` so machine desk configs cannot leak.
 - Examples: [`examples/github/`](./examples/github/).
 
