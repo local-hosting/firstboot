@@ -1,7 +1,7 @@
 // src/config/paths.ts
 import { existsSync, readFileSync } from "fs";
 import { homedir } from "os";
-import { dirname, join, resolve } from "path";
+import { basename, dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 function packageRootDir() {
   let dir = dirname(fileURLToPath(import.meta.url));
@@ -71,10 +71,30 @@ function resolveOrgScanConfigPath(repoRoot, env = process.env, explicit) {
   }
   return null;
 }
+function orgNamedDependencyPolicyCandidates(repoRoot, env = process.env) {
+  const home = env.HOME ?? env.USERPROFILE ?? homedir();
+  const xdg = env.XDG_CONFIG_HOME ?? join(home, ".config");
+  const configRoots = [join(xdg, "foothold"), join(home, ".foothold")];
+  const out = [];
+  let dir = resolve(repoRoot);
+  for (let i = 0; i < 8; i++) {
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    const orgFolder = basename(parent);
+    for (const root of configRoots) {
+      out.push(join(root, `dependency-policy.${orgFolder}.json`));
+    }
+    dir = parent;
+  }
+  return out;
+}
 function resolveDependencyPolicyPath(repoRoot, env = process.env, explicit) {
   if (explicit) return explicit;
   const fromEnv = env.FOOTHOLD_DEPS_POLICY_PATH;
   if (fromEnv && existsSync(fromEnv)) return fromEnv;
+  for (const path of orgNamedDependencyPolicyCandidates(repoRoot, env)) {
+    if (existsSync(path)) return path;
+  }
   for (const path of deskDependencyPolicyCandidates(repoRoot)) {
     return path;
   }
@@ -112,6 +132,23 @@ function userConsumerScopesCandidates(env = process.env) {
     join(home, ".foothold", "consumer-scopes.json")
   ];
 }
+function orgNamedConsumerScopesCandidates(repoRoot, env = process.env) {
+  const home = env.HOME ?? env.USERPROFILE ?? homedir();
+  const xdg = env.XDG_CONFIG_HOME ?? join(home, ".config");
+  const configRoots = [join(xdg, "foothold"), join(home, ".foothold")];
+  const out = [];
+  let dir = resolve(repoRoot);
+  for (let i = 0; i < 8; i++) {
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    const orgFolder = basename(parent);
+    for (const root of configRoots) {
+      out.push(join(root, `consumer-scopes.${orgFolder}.json`));
+    }
+    dir = parent;
+  }
+  return out;
+}
 function deskConsumerScopesCandidates(repoRoot, maxLevels = 8) {
   const found = [];
   let dir = repoRoot;
@@ -131,6 +168,9 @@ function resolveConsumerScopesPath(repoRoot, env = process.env, explicit) {
   const fromEnv = env.FOOTHOLD_SCOPES_PATH ?? env.CONSUMER_SCOPES_PATH;
   if (fromEnv && existsSync(fromEnv)) {
     return fromEnv;
+  }
+  for (const path of orgNamedConsumerScopesCandidates(repoRoot, env)) {
+    if (existsSync(path)) return path;
   }
   for (const path of deskConsumerScopesCandidates(repoRoot)) {
     return path;
@@ -198,14 +238,14 @@ function resolveYarnrcTemplatePath(repoRoot, env = process.env, explicit) {
 
 // src/discovery/paths.ts
 import { existsSync as existsSync2, readdirSync, readFileSync as readFileSync2 } from "fs";
-import { basename, join as join2, resolve as resolve2 } from "path";
+import { basename as basename2, join as join2, resolve as resolve2 } from "path";
 function parseScopedPackageName(packageName) {
   const match = packageName.match(/^@([^/]+)\/([^/]+)$/);
   if (!match) return null;
   return { scope: `@${match[1]}`, shortName: match[2] };
 }
 function consumerOrgFolderName(repoRoot) {
-  return basename(resolve2(repoRoot, ".."));
+  return basename2(resolve2(repoRoot, ".."));
 }
 function orgFolderBasenames(scopeFolder) {
   const bare = scopeFolder.startsWith("@") ? scopeFolder.slice(1) : scopeFolder;
@@ -219,7 +259,7 @@ function findOrgFolder(repoRoot, scopeFolder, maxDepth = 6) {
   let dir = resolve2(repoRoot);
   for (let i = 0; i < maxDepth; i++) {
     const parent = resolve2(dir, "..");
-    if (matchesOrgFolderBasename(basename(parent), scopeFolder)) return parent;
+    if (matchesOrgFolderBasename(basename2(parent), scopeFolder)) return parent;
     if (parent === dir) break;
     dir = parent;
   }
@@ -282,6 +322,22 @@ function resolveRootFromEnv(env, key, defaultRel, repoRoot) {
 import { existsSync as existsSync3, readFileSync as readFileSync3, readdirSync as readdirSync2 } from "fs";
 import { join as join3 } from "path";
 var EMPTY_MANIFEST = { scopes: {} };
+var PUBLIC_NPM_REGISTRIES = /* @__PURE__ */ new Set([
+  "https://registry.npmjs.org",
+  "https://registry.npmjs.com"
+]);
+function scopeRegistryIsPublicNpm(registry) {
+  if (!registry) return false;
+  const norm = registry.trim().replace(/\/+$/, "");
+  return PUBLIC_NPM_REGISTRIES.has(norm);
+}
+function scopeSkipsSiblingInstall(scopeCfg) {
+  if (scopeCfg.siblingInstall === false) return true;
+  const hasMonorepos = (scopeCfg.monorepos?.length ?? 0) > 0;
+  const hasOverrides = scopeCfg.packages !== void 0 && Object.keys(scopeCfg.packages).length > 0;
+  if (hasMonorepos || hasOverrides) return false;
+  return scopeRegistryIsPublicNpm(scopeCfg.registry);
+}
 function loadConsumerScopesManifest(path) {
   return JSON.parse(readFileSync3(path, "utf8"));
 }
@@ -359,6 +415,9 @@ function resolveSiblingInstallPath(repoRoot, packageName, manifest, env = proces
     const path = resolveFromMonorepo(repoRoot, mono, parsed.shortName, env);
     if (path) return path;
   }
+  if (scopeSkipsSiblingInstall(scopeCfg)) {
+    return null;
+  }
   return resolvePackageRootFromOrgLayout(repoRoot, packageName);
 }
 function isRegistryOnly(manifest, env) {
@@ -385,6 +444,7 @@ export {
   bundledExampleBrandScanPath,
   deskDependencyPolicyCandidates,
   resolveOrgScanConfigPath,
+  orgNamedDependencyPolicyCandidates,
   resolveDependencyPolicyPath,
   readConsumerInstallConfig,
   userConsumerScopesCandidates,
@@ -398,6 +458,7 @@ export {
   resolveNamedPackageInCheckout,
   resolvePackageRootFromOrgLayout,
   resolveRootFromEnv,
+  scopeSkipsSiblingInstall,
   loadConsumerScopesManifest,
   loadConsumerScopesForRepo,
   defaultManifestPath,

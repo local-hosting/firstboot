@@ -17,6 +17,7 @@ export {
   bundledExampleManifestPath,
   deskConsumerScopesCandidates,
   deskDependencyPolicyCandidates,
+  orgNamedDependencyPolicyCandidates,
   resolveConsumerScopesPath,
   resolveDependencyPolicyPath,
   resolveNpmrcTemplatePath,
@@ -49,6 +50,7 @@ export {
   loadDependencyPolicyForRepo,
   loadDependencyPolicyManifest,
 } from './deps/policy.js'
+export { alignConsumerNpmResolutionsFile } from './deps/consumer-npm-resolutions.js'
 export { runDepsSync, type DepsSyncOptions } from './deps/sync.js'
 export type {
   DepAlignChange,

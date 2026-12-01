@@ -22,6 +22,8 @@ export type DependencyPolicyManifest = {
   optionalDependencies?: Record<string, string>
   resolutions?: Record<string, string>
   overrides?: Record<string, string>
+  /** CI `scripts/consumer-npm-resolutions.json` pins (merged when that file exists). */
+  consumerNpmResolutions?: Record<string, string>
 }
 
 export type DepAlignChange = {

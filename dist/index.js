@@ -2,6 +2,7 @@ import {
   POLICY_BLOCKS,
   adoptConsumerRepo,
   adoptFromResolvedConfig,
+  alignConsumerNpmResolutionsFile,
   alignManyRepos,
   alignRepo,
   applyAlignPackageJson,
@@ -68,7 +69,7 @@ import {
   scopedRegistriesFromManifest,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-T36XA5NV.js";
+} from "./chunk-LWCT4S4D.js";
 import {
   bundledExampleDependencyPolicyPath,
   bundledExampleManifestPath,
@@ -82,6 +83,7 @@ import {
   loadConsumerScopesForRepo,
   loadConsumerScopesManifest,
   manifestOrEmpty,
+  orgNamedDependencyPolicyCandidates,
   parseScopedPackageName,
   resolveConsumerScopesPath,
   resolveDependencyPolicyPath,
@@ -93,11 +95,12 @@ import {
   resolveYarnrcTemplatePath,
   scopePatternFromManifest,
   userConsumerScopesCandidates
-} from "./chunk-SCYYYOQG.js";
+} from "./chunk-2OMFA7HO.js";
 export {
   POLICY_BLOCKS,
   adoptConsumerRepo,
   adoptFromResolvedConfig,
+  alignConsumerNpmResolutionsFile,
   alignManyRepos,
   alignRepo,
   applyAlignPackageJson,
@@ -147,6 +150,7 @@ export {
   mergeYarnrcYaml,
   normalizeToken,
   npmrcTemplateHash,
+  orgNamedDependencyPolicyCandidates,
   parseScopedPackageName,
   planAlignPackageJson,
   planSiblingPortals,

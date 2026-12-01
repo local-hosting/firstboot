@@ -9,5 +9,8 @@
   "devDependencies": {
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
+  },
+  "consumerNpmResolutions": {
+    "@platform/resolver": "^0.1.0"
   }
 }
