@@ -8,9 +8,13 @@ Repo: [westlane/foothold](https://github.com/westlane/foothold) · npm: **`footh
 
 | File | Purpose |
 |------|---------|
-| `consumer-scopes.json` | Scopes, monorepo roots, probe packages; **`registry` per scope** drives `foothold write` |
+| `consumer-scopes.json` | Scopes, optional monorepo roots, probe packages; **`registry` per scope** drives `foothold write` |
+
+Declaring a scope is enough for **org-folder sibling linking** (`../pkg` when the folder name matches and `package.json` `name` matches). Use `monorepos` only for real `packages/*` trees — not an org directory of sibling git repos.
 
 Resolution order: `CONSUMER_SCOPES_PATH` → `package.json` `consumerInstall.manifest` → `consumer-scopes.json` → `tooling/` or `config/` paths.
+
+Install link order: package overrides → monorepos → org-folder layout.
 
 ## Quick start
 
@@ -27,7 +31,7 @@ yarn install
 ```json
 {
   "scripts": { "postinstall": "foothold consumer-install" },
-  "devDependencies": { "foothold": "^0.0.1" }
+  "devDependencies": { "foothold": ">=0.0.1" }
 }
 ```
 
@@ -39,6 +43,7 @@ yarn install
 | `foothold ensure --export` | Print `export NODE_AUTH_TOKEN=…` for `eval "$(…)"` before install |
 | `foothold write` | `.npmrc` + `.yarnrc.yml` from `consumer-scopes.json` |
 | `foothold write --template path` | Static npmrc override; yarnrc still from scopes |
+| `foothold run [--literal-auth] -- <cmd>` | Ensure auth (fail-closed), optionally temp registry files, then spawn |
 | `foothold probe` | HTTP probe using `probePackages` in **your** manifest |
 | `foothold doctor` | Verify sibling folder layout (`consumer-workspace.json` or derived from scopes) |
 | `foothold doctor --clone` | Clone missing checkouts that declare `repo` |
@@ -48,7 +53,7 @@ yarn install
 | `foothold scan --staged` | Pre-commit style: added lines only |
 | `foothold scan --parent dir` | Scan every git repo under a folder (`--depth 2` for nested monorepos) |
 | `foothold scan --config org-scan.json` | Multi-root scan (see `defaults/org-scan.example.json`) |
-| `foothold adopt --config adopt.json` | Wire `^0.0.1`, `postinstall`, copy scopes from **local** adopt config (not shipped) |
+| `foothold adopt --config adopt.json` | Wire `>=0.0.1`, `postinstall`, copy scopes from **local** adopt config (not shipped) |
 
 ### Desk layout (vcstool YAML)
 
