@@ -22,7 +22,7 @@ inputs:
   foothold-version:
     description: npm foothold version for npx when dist/cli.js is absent
     required: false
-    default: '0.0.3'
+    default: '0.0.5'
 runs:
   using: composite
   steps:
