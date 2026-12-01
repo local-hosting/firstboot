@@ -11,9 +11,6 @@
     },
     "@westlane": {
       "registry": "https://npm.pkg.github.com"
-    },
-    "@accord-labs": {
-      "registry": "https://npm.pkg.github.com"
     }
   }
 }
