@@ -25,16 +25,12 @@ Add to each product repo:
 
 ```json
 {
-  "scripts": {
-    "postinstall": "foothold consumer-install",
-    "deps:install": "foothold install",
-    "registry:ensure": "foothold ensure"
-  },
-  "devDependencies": {
-    "foothold": ">=0.0.3"
-  }
+  "scripts": { "postinstall": "foothold consumer-install" },
+  "devDependencies": { "foothold": ">=0.0.4" }
 }
 ```
+
+Day-to-day: `foothold install` / `foothold ensure`. CI: `uses: westlane/foothold/.github/actions/install@main`.
 
 ## Desk config (above the repos)
 
@@ -82,7 +78,7 @@ CONSUMER_REGISTRY_ONLY=1 foothold install
 | `foothold scan` | Find leaked tokens in git files |
 | `foothold adopt --config …` | Wire foothold into many repos (local config) |
 
-CI scan example: [`examples/github/`](./examples/github/).
+CI: [`examples/github/`](./examples/github/) (`install@main`, `scan@main`).
 
 Optional: `foothold/vite` (peer `@westlane/vite-resolver`).
 

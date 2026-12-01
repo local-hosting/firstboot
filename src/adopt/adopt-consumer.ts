@@ -11,8 +11,8 @@ import {
 
 const PACKAGE_NAME = 'foothold'
 const POSTINSTALL = 'foothold consumer-install'
-const ENSURE_SCRIPT = 'foothold ensure'
-const INSTALL_SCRIPT = 'foothold install'
+/** Convenience aliases — prefer calling `foothold` directly; strip on adopt. */
+const RETIRED_SCRIPT_NAMES = ['registry:ensure', 'deps:install'] as const
 const SKIP_REPO_NAMES = new Set(['foothold', 'node_modules'])
 const RETIRED_DEP_NAMES = ['@westlane/dev-registry'] as const
 
@@ -98,13 +98,11 @@ function patchPackageJson(
       : POSTINSTALL
     changed = true
   }
-  if (pkg.scripts['registry:ensure'] !== ENSURE_SCRIPT) {
-    pkg.scripts['registry:ensure'] = ENSURE_SCRIPT
-    changed = true
-  }
-  if (pkg.scripts['deps:install'] !== INSTALL_SCRIPT) {
-    pkg.scripts['deps:install'] = INSTALL_SCRIPT
-    changed = true
+  for (const name of RETIRED_SCRIPT_NAMES) {
+    if (pkg.scripts[name] !== undefined) {
+      delete pkg.scripts[name]
+      changed = true
+    }
   }
 
   // Desk scopes are preferred; do not write consumerInstall.manifest pointers.

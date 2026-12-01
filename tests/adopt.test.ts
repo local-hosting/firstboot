@@ -50,7 +50,8 @@ describe('adopt config', () => {
     }
     expect(pkg.devDependencies['foothold']).toBe('^0.0.1')
     expect(pkg.scripts.postinstall).toBe('foothold consumer-install')
-    expect(pkg.scripts['deps:install']).toBe('foothold install')
+    expect(pkg.scripts['deps:install']).toBeUndefined()
+    expect(pkg.scripts['registry:ensure']).toBeUndefined()
     expect(pkg.consumerInstall).toBeUndefined()
     expect(existsSync(join(repo, 'consumer-scopes.json'))).toBe(false)
   })

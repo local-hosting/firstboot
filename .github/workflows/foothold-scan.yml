@@ -14,5 +14,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/scan
-        with:
-          foothold-version: '0.0.3'
