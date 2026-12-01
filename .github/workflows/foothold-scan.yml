@@ -1,4 +1,4 @@
-# Dogfood the composite action against this repo.
+# Dogfood scan against this repo (build local CLI first).
 name: foothold-scan
 on:
   push:
@@ -13,9 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: yarn
-      - run: corepack enable && yarn install --immutable && yarn build
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn build
       - uses: ./.github/actions/scan
