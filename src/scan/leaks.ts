@@ -9,6 +9,7 @@ const MAX_FILE_BYTES = 512 * 1024
 const SKIP_TRACKED_PATH = [
   /\/\.yarn\/releases\//,
   /\/node_modules\//,
+  /^dist\//,
   /^tests\//,
   /^src\/scan\//,
   /^src\/auth\/token\.ts$/,

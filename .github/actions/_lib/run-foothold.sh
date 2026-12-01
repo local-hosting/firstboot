@@ -22,8 +22,10 @@ ensure_action_runtime_deps() {
   if [[ -d "${root}/node_modules/yaml" ]]; then
     return 0
   fi
-  # Production deps only (yaml). Matches package.json at the pinned SHA.
-  (cd "${root}" && npm install --omit=dev --ignore-scripts --no-audit --no-fund)
+  # Only the CLI runtime dep — do not resolve optional peers (@westlane/vite-resolver).
+  local ver
+  ver="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).dependencies.yaml" "${root}/package.json")"
+  (cd "${root}" && npm install "yaml@${ver}" --no-save --ignore-scripts --no-audit --no-fund)
 }
 
 run_foothold() {

@@ -48,7 +48,7 @@ import {
   scopedRegistriesFromManifest,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-NF4RIINC.js";
+} from "./chunk-EMG6V3D4.js";
 import {
   bundledExampleManifestPath,
   consumerOrgFolderName,
