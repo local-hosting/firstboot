@@ -155,17 +155,16 @@ function mergeYarnrcYaml(existingYaml, manifest) {
       base.npmRegistries = {};
     }
     const registries = base.npmRegistries;
-    if (!registries[GITHUB_PACKAGES]) {
-      registries[GITHUB_PACKAGES] = {
-        npmAuthToken: NPM_AUTH_TOKEN_PLACEHOLDER,
-        npmAlwaysAuth: true
-      };
-    }
+    registries[GITHUB_PACKAGES] = {
+      ...registries[GITHUB_PACKAGES] ?? {},
+      npmAuthToken: NPM_AUTH_TOKEN_PLACEHOLDER,
+      npmAlwaysAuth: true
+    };
   }
   return `${stringify(base)}`;
 }
 function applyLiteralToken(content, token) {
-  return content.replace(/\$\{NODE_AUTH_TOKEN\}/g, token);
+  return content.replace(/\$\{NODE_AUTH_TOKEN(?::-[^}]*)?\}/g, token).replace(/\$\{NPM_TOKEN(?::-[^}]*)?\}/g, token);
 }
 
 // src/npmrc/templates.ts

@@ -82,17 +82,20 @@ export function mergeYarnrcYaml(
       base.npmRegistries = {}
     }
     const registries = base.npmRegistries as Record<string, Record<string, unknown>>
-    if (!registries[GITHUB_PACKAGES]) {
-      registries[GITHUB_PACKAGES] = {
-        npmAuthToken: NPM_AUTH_TOKEN_PLACEHOLDER,
-        npmAlwaysAuth: true,
-      }
+    // Always refresh token placeholder — stale `${NODE_AUTH_TOKEN:-}` breaks archive auth.
+    registries[GITHUB_PACKAGES] = {
+      ...(registries[GITHUB_PACKAGES] ?? {}),
+      npmAuthToken: NPM_AUTH_TOKEN_PLACEHOLDER,
+      npmAlwaysAuth: true,
     }
   }
 
   return `${stringify(base)}`
 }
 
+/** Replace `${NODE_AUTH_TOKEN}` and bash-style `${NODE_AUTH_TOKEN:-}` / `${NPM_TOKEN:-…}`. */
 export function applyLiteralToken(content: string, token: string): string {
-  return content.replace(/\$\{NODE_AUTH_TOKEN\}/g, token)
+  return content
+    .replace(/\$\{NODE_AUTH_TOKEN(?::-[^}]*)?\}/g, token)
+    .replace(/\$\{NPM_TOKEN(?::-[^}]*)?\}/g, token)
 }

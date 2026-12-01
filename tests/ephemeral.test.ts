@@ -37,6 +37,40 @@ describe('createEphemeralRegistryAuth', () => {
     expect(ephYarnrc).toContain(join(root, '.yarn/releases/yarn-4.14.1.cjs'))
     expect(ephYarnrc).not.toMatch(/^yarnPath: \.yarn\//m)
   })
+
+  it('replaces bash-style ${NODE_AUTH_TOKEN:-} in npmRegistries', () => {
+    const root = mkdtempSync(join(tmpdir(), 'foothold-eph-opt-'))
+    writeFileSync(
+      join(root, 'consumer-scopes.json'),
+      JSON.stringify({
+        scopes: {
+          '@local-hosting': { registry: 'https://npm.pkg.github.com' },
+        },
+      }),
+    )
+    writeFileSync(
+      join(root, '.yarnrc.yml'),
+      [
+        'nodeLinker: node-modules',
+        'npmScopes:',
+        '  local-hosting:',
+        '    npmRegistryServer: https://npm.pkg.github.com',
+        '    npmAuthToken: "${NODE_AUTH_TOKEN:-}"',
+        '    npmAlwaysAuth: true',
+        'npmRegistries:',
+        '  "https://npm.pkg.github.com":',
+        '    npmAuthToken: "${NODE_AUTH_TOKEN:-}"',
+        '    npmAlwaysAuth: true',
+        '',
+      ].join('\n'),
+    )
+
+    const auth = createEphemeralRegistryAuth(root, 'secret-token')
+    const yarnrc = readFileSync(auth.yarnrcPath, 'utf8')
+    expect(yarnrc).toContain('secret-token')
+    expect(yarnrc).not.toContain('${NODE_AUTH_TOKEN')
+    expect(yarnrc).not.toContain('NODE_AUTH_TOKEN:-')
+  })
 })
 
 describe('env names', () => {
