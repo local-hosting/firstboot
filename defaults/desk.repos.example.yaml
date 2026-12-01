@@ -1,6 +1,6 @@
 # vcstool-compatible desk layout.
 # Share this file; developers run from the parent folder (e.g. ~/Documents/GitHub):
-#   firstboot desk sync --file desk.repos.yaml
+#   foothold desk sync --file desk.repos.yaml
 # Or: vcs import < desk.repos.yaml
 #
 # Keys are on-disk paths relative to the desk root.

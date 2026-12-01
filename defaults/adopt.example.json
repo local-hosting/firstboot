@@ -1,7 +1,7 @@
 {
   "_doc": "Copy to a local path (gitignored) e.g. brands/adopt.json or ~/…/adopt.json. Point scopes at your org templates — not shipped in this package.",
   "depth": 2,
-  "dependency": "^1.0.0",
+  "dependency": "^0.0.1",
   "parents": [
     {
       "root": "~/Documents/GitHub/my-org",

@@ -43,17 +43,17 @@ function packageRootFromCli(): string {
 async function main(): Promise<void> {
   if (!command || command === 'help' || flag('--help')) {
     console.log(`usage:
-  firstboot ensure [--export]
-  firstboot write [--literal] [--check] [--dry-run] [--cwd path] [--template npmrc]
-  firstboot probe [--cwd path]
-  firstboot consumer-install [--cwd path]
-  firstboot init [--cwd path] [--copy-examples]
-  firstboot scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--staged] [--json]
-  firstboot adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
-  firstboot adopt --parent dir [--scopes file]... [--depth n] [--dependency semver] [--dry-run] [--force-scopes] [--portal]
-  firstboot doctor [--cwd path] [--clone] [--prove] [--json]
-  firstboot desk sync [--cwd deskRoot] [--file desk.repos.yaml] [--update] [--dry-run] [--json]
-  firstboot desk check [--cwd deskRoot] [--file desk.repos.yaml] [--json]
+  foothold ensure [--export]
+  foothold write [--literal] [--check] [--dry-run] [--cwd path] [--template npmrc]
+  foothold probe [--cwd path]
+  foothold consumer-install [--cwd path]
+  foothold init [--cwd path] [--copy-examples]
+  foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--staged] [--json]
+  foothold adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
+  foothold adopt --parent dir [--scopes file]... [--depth n] [--dependency semver] [--dry-run] [--force-scopes] [--portal]
+  foothold doctor [--cwd path] [--clone] [--prove] [--json]
+  foothold desk sync [--cwd deskRoot] [--file desk.repos.yaml] [--update] [--dry-run] [--json]
+  foothold desk check [--cwd deskRoot] [--file desk.repos.yaml] [--json]
 `)
     process.exit(0)
   }
@@ -127,7 +127,7 @@ async function main(): Promise<void> {
     case 'run': {
       const dash = argv.indexOf('--')
       if (dash === -1 || dash + 1 >= argv.length) {
-        console.error('usage: firstboot run -- <command> [args...]')
+        console.error('usage: foothold run -- <command> [args...]')
         process.exit(1)
       }
       applyEnsureToProcess()
@@ -176,7 +176,7 @@ async function main(): Promise<void> {
         const base = process.cwd()
         resolved = {
           depth: Number.isFinite(depth) ? depth : 2,
-          dependency: dependencyFlag ?? '^1.0.0',
+          dependency: dependencyFlag ?? '^0.0.1',
           parents: parents.map((p) => resolveAdoptParent(p, base)),
         }
       }
@@ -269,15 +269,19 @@ async function main(): Promise<void> {
         devDependencies?: Record<string, string>
       }
       pkg.scripts ??= {}
-      if (!pkg.scripts.postinstall?.includes('consumer-install')) {
-        pkg.scripts.postinstall =
-          pkg.scripts.postinstall
-            ? `${pkg.scripts.postinstall} && consumer-install`
-            : 'consumer-install'
+      if (!pkg.scripts.postinstall?.includes('foothold consumer-install')) {
+        const withoutLegacy = pkg.scripts.postinstall
+          ?.replace(/\s*&&\s*consumer-install\b/g, '')
+          .replace(/^\s*consumer-install\s*$/, '')
+          .trim()
+        pkg.scripts.postinstall = withoutLegacy
+          ? `${withoutLegacy} && foothold consumer-install`
+          : 'foothold consumer-install'
       }
       pkg.devDependencies ??= {}
-      if (!pkg.devDependencies['firstboot']) {
-        pkg.devDependencies['firstboot'] = '^1.0.0'
+      delete pkg.devDependencies['@westlane/dev-registry']
+      if (!pkg.devDependencies['foothold']) {
+        pkg.devDependencies['foothold'] = '^0.0.1'
       }
       const { writeFileSync } = await import('node:fs')
       writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
@@ -303,7 +307,7 @@ async function main(): Promise<void> {
     case 'desk': {
       const sub = argv[1]
       if (sub !== 'sync' && sub !== 'check') {
-        console.error('usage: firstboot desk sync|check [--cwd deskRoot] [--file desk.repos.yaml]')
+        console.error('usage: foothold desk sync|check [--cwd deskRoot] [--file desk.repos.yaml]')
         process.exit(1)
       }
       try {

@@ -1,18 +1,15 @@
 {
-  "name": "firstboot",
-  "version": "1.0.0",
-  "description": "First-boot desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
+  "name": "foothold",
+  "version": "0.0.1",
+  "description": "Desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
   "type": "module",
   "license": "MIT",
   "packageManager": "yarn@4.9.2",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/my-org/firstboot.git"
+    "url": "git+https://github.com/westlane/foothold.git"
   },
-  "bin": {
-    "consumer-install": "./dist/bin/consumer-install.js",
-    "firstboot": "./dist/cli.js"
-  },
+  "bin": "./dist/cli.js",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -38,10 +35,10 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsup src/cli.ts src/bin/consumer-install.ts src/index.ts src/vite/index.ts --format esm --dts --clean",
+    "build": "tsup src/cli.ts src/index.ts src/vite/index.ts --format esm --dts --clean",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepublishOnly": "npm run typecheck && npm run test && npm run build"
+    "prepublishOnly": "yarn typecheck && yarn test && yarn build"
   },
   "publishConfig": {
     "access": "public",
@@ -64,7 +61,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
-    "@westlane/vite-resolver": "file:../../westlane/vite-resolver",
+    "@westlane/vite-resolver": "^0.1.6",
     "tsup": "^8.5.0",
     "typescript": "^5.9.3",
     "vite": "^7.0.0",

@@ -9,7 +9,22 @@ import {
   type ResolvedAdoptParent,
 } from './config.js'
 
-const SKIP_REPO_NAMES = new Set(['firstboot', 'dev-registry', 'node_modules'])
+const PACKAGE_NAME = 'foothold'
+const POSTINSTALL = 'foothold consumer-install'
+const ENSURE_SCRIPT = 'foothold ensure'
+const SKIP_REPO_NAMES = new Set(['foothold', 'node_modules'])
+const RETIRED_DEP_NAMES = ['@westlane/dev-registry'] as const
+
+function stripLegacyConsumerInstall(postinstall: string | undefined): string {
+  return (
+    postinstall
+      ?.replace(/\s*&&\s*foothold\s+consumer-install\b/g, '')
+      .replace(/^\s*foothold\s+consumer-install\s*$/, '')
+      .replace(/\s*&&\s*consumer-install\b/g, '')
+      .replace(/^\s*consumer-install\s*$/, '')
+      .trim() ?? ''
+  )
+}
 
 export type AdoptResult = {
   repoRoot: string
@@ -51,32 +66,34 @@ function patchPackageJson(
     consumerInstall?: { manifest?: string }
   }
 
-  const folder = basename(resolve(pkgPath, '..'))
-  if (folder === 'firstboot' || folder === 'dev-registry') {
-    return { changed: false, reason: 'firstboot package' }
+  const repoName = basename(resolve(pkgPath, '..'))
+  if (SKIP_REPO_NAMES.has(repoName) || pkg.name === PACKAGE_NAME) {
+    return { changed: false, reason: 'foothold package' }
   }
 
   let changed = false
   pkg.devDependencies ??= {}
-  // Drop retired package id when adopting.
-  if (pkg.devDependencies['@westlane/dev-registry']) {
-    delete pkg.devDependencies['@westlane/dev-registry']
-    changed = true
+  for (const retired of RETIRED_DEP_NAMES) {
+    if (pkg.devDependencies[retired]) {
+      delete pkg.devDependencies[retired]
+      changed = true
+    }
   }
-  if (pkg.devDependencies['firstboot'] !== dependency) {
-    pkg.devDependencies['firstboot'] = dependency
+  if (pkg.devDependencies[PACKAGE_NAME] !== dependency) {
+    pkg.devDependencies[PACKAGE_NAME] = dependency
     changed = true
   }
 
   pkg.scripts ??= {}
-  if (!pkg.scripts.postinstall?.includes('consumer-install')) {
-    pkg.scripts.postinstall = pkg.scripts.postinstall
-      ? `${pkg.scripts.postinstall} && consumer-install`
-      : 'consumer-install'
+  if (!pkg.scripts.postinstall?.includes(POSTINSTALL)) {
+    const withoutLegacy = stripLegacyConsumerInstall(pkg.scripts.postinstall)
+    pkg.scripts.postinstall = withoutLegacy
+      ? `${withoutLegacy} && ${POSTINSTALL}`
+      : POSTINSTALL
     changed = true
   }
-  if (!pkg.scripts['registry:ensure']) {
-    pkg.scripts['registry:ensure'] = 'firstboot ensure'
+  if (pkg.scripts['registry:ensure'] !== ENSURE_SCRIPT) {
+    pkg.scripts['registry:ensure'] = ENSURE_SCRIPT
     changed = true
   }
 

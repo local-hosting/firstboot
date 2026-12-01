@@ -7,7 +7,9 @@ export function packageRootDir(): string {
   for (let i = 0; i < 4; i++) {
     if (existsSync(join(dir, 'package.json'))) {
       const name = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string }
-      if (name.name === 'firstboot') return dir
+      if (name.name === 'foothold') {
+        return dir
+      }
     }
     dir = join(dir, '..')
   }

@@ -844,16 +844,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@westlane/vite-resolver@file:../../westlane/vite-resolver::locator=firstboot%40workspace%3A.":
+"@westlane/vite-resolver@npm:^0.1.6":
   version: 0.1.6
-  resolution: "@westlane/vite-resolver@file:../../westlane/vite-resolver#../../westlane/vite-resolver::hash=c293a6&locator=firstboot%40workspace%3A."
+  resolution: "@westlane/vite-resolver@npm:0.1.6::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40westlane%2Fvite-resolver%2F0.1.6%2F77efef295615281e75969960bd001f558e9121a7"
   peerDependencies:
     esbuild: ">=0.19.0"
     vite: ">=5.0.0"
-  peerDependenciesMeta:
-    esbuild:
-      optional: true
-  checksum: 10c0/201e2f2df9370ae5daced569d573fbeda99ac4ea15d1917966b057fd760d21e045bddc9003aefc6eeb5ef22bb0623ca798de20a23c1e2a33acc31d47be5e7195
+  checksum: 10c0/b97c627008c6ef44c8e1fc3619edef0e623ab445a6a40076297a618dc2801cd6a70ea98bc0016db8f5fdba6ae109819afa644e3580bb6dcac857b51fb106acc3
   languageName: node
   linkType: hard
 
@@ -1202,12 +1199,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"firstboot@workspace:.":
+"fix-dts-default-cjs-exports@npm:^1.0.0":
+  version: 1.0.1
+  resolution: "fix-dts-default-cjs-exports@npm:1.0.1"
+  dependencies:
+    magic-string: "npm:^0.30.17"
+    mlly: "npm:^1.7.4"
+    rollup: "npm:^4.34.8"
+  checksum: 10c0/61a3cbe32b6c29df495ef3aded78199fe9dbb52e2801c899fe76d9ca413d3c8c51f79986bac83f8b4b2094ebde883ddcfe47b68ce469806ba13ca6ed4e7cd362
+  languageName: node
+  linkType: hard
+
+"foothold@workspace:.":
   version: 0.0.0-use.local
-  resolution: "firstboot@workspace:."
+  resolution: "foothold@workspace:."
   dependencies:
     "@types/node": "npm:^22.15.0"
-    "@westlane/vite-resolver": "file:../../westlane/vite-resolver"
+    "@westlane/vite-resolver": "npm:^0.1.6"
     tsup: "npm:^8.5.0"
     typescript: "npm:^5.9.3"
     vite: "npm:^7.0.0"
@@ -1222,21 +1230,9 @@ __metadata:
     vite:
       optional: true
   bin:
-    consumer-install: ./dist/bin/consumer-install.js
-    firstboot: ./dist/cli.js
+    foothold: ./dist/cli.js
   languageName: unknown
   linkType: soft
-
-"fix-dts-default-cjs-exports@npm:^1.0.0":
-  version: 1.0.1
-  resolution: "fix-dts-default-cjs-exports@npm:1.0.1"
-  dependencies:
-    magic-string: "npm:^0.30.17"
-    mlly: "npm:^1.7.4"
-    rollup: "npm:^4.34.8"
-  checksum: 10c0/61a3cbe32b6c29df495ef3aded78199fe9dbb52e2801c899fe76d9ca413d3c8c51f79986bac83f8b4b2094ebde883ddcfe47b68ce469806ba13ca6ed4e7cd362
-  languageName: node
-  linkType: hard
 
 "fsevents@npm:~2.3.2, fsevents@npm:~2.3.3":
   version: 2.3.3
