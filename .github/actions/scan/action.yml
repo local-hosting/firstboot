@@ -1,4 +1,5 @@
 # Composite — fail CI when git-tracked files contain literal registry tokens / PATs.
+# CLI comes from this action's git SHA (committed dist/), not a separate npm pin.
 name: foothold scan
 description: Run foothold scan; exit non-zero when literal registry tokens or PATs are found
 inputs:
@@ -18,10 +19,6 @@ inputs:
     description: Depth for --parent discovery (default 1)
     required: false
     default: '1'
-  foothold-version:
-    description: npm foothold version for npx when dist/cli.js is absent
-    required: false
-    default: '0.0.5'
 runs:
   using: composite
   steps:
@@ -32,7 +29,6 @@ runs:
         FOOTHOLD_SCAN_CONFIG: ${{ inputs.config }}
         FOOTHOLD_SCAN_PARENT: ${{ inputs.parent }}
         FOOTHOLD_SCAN_DEPTH: ${{ inputs.depth }}
-        FOOTHOLD_NPM_VERSION: ${{ inputs.foothold-version }}
       run: |
         set -euo pipefail
         args=(scan)
@@ -41,11 +37,4 @@ runs:
         elif [[ -n "${FOOTHOLD_SCAN_PARENT}" ]]; then
           args+=(--parent "${FOOTHOLD_SCAN_PARENT}" --depth "${FOOTHOLD_SCAN_DEPTH}")
         fi
-        run_foothold() {
-          if [[ -f dist/cli.js ]]; then
-            node dist/cli.js "$@"
-          else
-            npx --yes --package="foothold@${FOOTHOLD_NPM_VERSION}" -- foothold "$@"
-          fi
-        }
-        run_foothold "${args[@]}"
+        bash "${GITHUB_ACTION_PATH}/../_lib/run-foothold.sh" "${args[@]}"

@@ -23,7 +23,7 @@ In each product repo:
     "postinstall": "foothold consumer-install"
   },
   "devDependencies": {
-    "foothold": ">=0.0.5"
+    "foothold": ">=0.0.6"
   }
 }
 ```
@@ -43,3 +43,14 @@ Keep semver in `package.json`, then `foothold install`. Optional desk clone map:
 | `foothold adopt --config …` | Wire foothold into many repos |
 
 Optional: `foothold/vite` (peer `@westlane/vite-resolver`).
+
+## CI
+
+Pin the composite actions by **full git SHA** (not a floating npm version):
+
+```yaml
+- uses: westlane/foothold/.github/actions/install@<full-sha>
+- uses: westlane/foothold/.github/actions/scan@<full-sha>
+```
+
+Those actions run the **committed `dist/cli.js` from the same SHA**, so install/scan behavior stays in lockstep with the pin. After changing the CLI, run `yarn build` and commit `dist/`.

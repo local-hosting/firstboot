@@ -1,4 +1,4 @@
-# Composite — CI install via foothold.
+# Composite — CI install via foothold (CLI from this action's git SHA).
 # Consumers: uses: westlane/foothold/.github/actions/install@<full-sha>
 name: foothold install
 description: Run foothold install with packages auth from GITHUB_TOKEN
@@ -19,10 +19,6 @@ inputs:
     description: Optional packages token; defaults to github.token
     required: false
     default: ''
-  foothold-version:
-    description: npm foothold version for npx when dist/cli.js is absent
-    required: false
-    default: '0.0.5'
 runs:
   using: composite
   steps:
@@ -32,7 +28,6 @@ runs:
       env:
         FOOTHOLD_REGISTRY_ONLY: ${{ inputs.registry-only }}
         FOOTHOLD_IMMUTABLE: ${{ inputs.immutable }}
-        FOOTHOLD_NPM_VERSION: ${{ inputs.foothold-version }}
         INPUT_TOKEN: ${{ inputs.token }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
@@ -46,18 +41,12 @@ runs:
         if [[ "${FOOTHOLD_REGISTRY_ONLY}" == "true" ]]; then
           export CONSUMER_REGISTRY_ONLY=1
         fi
-        run_foothold() {
-          if [[ -f dist/cli.js ]]; then
-            node dist/cli.js "$@"
-          else
-            npx --yes --package="foothold@${FOOTHOLD_NPM_VERSION}" -- foothold "$@"
-          fi
+        fh() {
+          bash "${GITHUB_ACTION_PATH}/../_lib/run-foothold.sh" "$@"
         }
-        # Ensure registry scopes land in yarnrc/npmrc before install (0.0.3 install
-        # may not write when only env scopes are present).
-        run_foothold write
+        fh write
         if [[ "${FOOTHOLD_IMMUTABLE}" == "true" ]]; then
-          run_foothold install -- --immutable
+          fh install -- --immutable
         else
-          run_foothold install
+          fh install
         fi

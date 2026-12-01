@@ -1,0 +1,478 @@
+import { SpawnSyncReturns } from 'node:child_process';
+
+type ConsumerScopesManifest = {
+    registryOnlyEnv?: string[];
+    /** Optional npm packages to HTTP-probe after auth (repo manifest only). */
+    probePackages?: string[];
+    /** Optional extra symlinks (e.g. dedupe a transitive under node_modules/). */
+    dedupePackages?: {
+        fromDependency: string;
+        intoNodeModulesPath: string;
+    }[];
+    scopes: Record<string, ScopeConfig>;
+    _doc?: string;
+};
+type ScopeConfig = {
+    registry?: string;
+    monorepos?: MonorepoConfig[];
+    packages?: Record<string, PackageOverrideConfig>;
+};
+type MonorepoConfig = {
+    id: string;
+    rootEnv?: string;
+    defaultRoot: string;
+    marker?: string;
+    discoverPackages?: boolean;
+    packages?: Record<string, string>;
+};
+type PackageOverrideConfig = {
+    registry?: string;
+    rootEnv?: string;
+    defaultRoot?: string;
+    installPath?: string;
+    marker?: string;
+    requireBuilt?: string;
+    skipEnv?: string;
+};
+
+declare function bundledExampleManifestPath(): string;
+/** User / desk-level scopes (one file for many sibling repos). */
+declare function userConsumerScopesCandidates(env?: NodeJS.ProcessEnv): string[];
+/** Walk parents for `<desk>/.github/foothold/` or `<desk>/foothold/` scopes. */
+declare function deskConsumerScopesCandidates(repoRoot: string, maxLevels?: number): string[];
+/** Resolve scopes: explicit → env → desk walk-up → XDG → package.json → repo file. */
+declare function resolveConsumerScopesPath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string | null;
+declare function resolveNpmrcTemplatePath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string;
+declare function resolveYarnrcTemplatePath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string;
+
+type EnsureResult = {
+    ok: boolean;
+    token: string | null;
+    exports: Record<string, string>;
+    message?: string;
+};
+declare function ensureGitHubPackagesAuth(env?: NodeJS.ProcessEnv): EnsureResult;
+declare function applyEnsureToProcess(env?: NodeJS.ProcessEnv): EnsureResult;
+
+type EphemeralRegistryAuth = {
+    dir: string;
+    npmrcPath: string;
+    yarnrcPath: string;
+    env: Record<string, string>;
+};
+/**
+ * Materialize literal registry auth into a temp dir (does not mutate the repo).
+ * Sets NPM_CONFIG_USERCONFIG + YARN_RC_FILENAME for the child process.
+ */
+declare function createEphemeralRegistryAuth(repoRoot: string, token: string): EphemeralRegistryAuth;
+
+type ProbeResult = {
+    ok: boolean;
+    tokenPresent: boolean;
+    packages: {
+        name: string;
+        status: number | 'skip';
+    }[];
+    message?: string;
+};
+declare function probeGitHubPackages(repoRoot?: string, env?: NodeJS.ProcessEnv): Promise<ProbeResult>;
+
+declare function normalizeToken(token: string): string;
+/** Resolve a GitHub Packages token. `FOOTHOLD_PREFER_HOMENPMRC=1` tries ~/.npmrc first. */
+declare function readGitHubPackagesToken(env?: NodeJS.ProcessEnv): string | null;
+
+/** Canonical foothold env vars. */
+declare function resolveAdoptConfigEnv(env?: NodeJS.ProcessEnv): string | undefined;
+declare function resolveScanConfigEnv(env?: NodeJS.ProcessEnv): string | undefined;
+
+declare function parseScopedPackageName(packageName: string): {
+    scope: string;
+    shortName: string;
+} | null;
+declare function consumerOrgFolderName(repoRoot: string): string;
+/** Walk parents until a folder named like the npm scope (e.g. `local-hosting`). */
+declare function findOrgFolder(repoRoot: string, scopeFolder: string, maxDepth?: number): string | null;
+/**
+ * Prefer the checkout root when its name matches; else `packages/<shortName>`
+ * or any `packages/*` whose package.json name matches (workspace roots ≠ publish name).
+ */
+declare function resolveNamedPackageInCheckout(checkoutRoot: string, packageName: string): string | null;
+/**
+ * Sibling checkout without portal metadata (org-folder layout):
+ * - direct neighbor → `../shortName` (desk + CI checkouts into a shared parent)
+ * - org folder named like the npm scope → `{org}/{shortName}` (walk-up)
+ * - cross-org → `../../{scope}/shortName`
+ * Requires package.json `name` to match (skips workspace roots that only host packages/).
+ */
+declare function resolvePackageRootFromOrgLayout(repoRoot: string, packageName: string): string | null;
+
+declare function loadConsumerScopesManifest(path: string): ConsumerScopesManifest;
+declare function loadConsumerScopesForRepo(repoRoot: string, env?: NodeJS.ProcessEnv, explicitPath?: string): ConsumerScopesManifest | null;
+/** @deprecated Bundled example only — use loadConsumerScopesForRepo */
+declare function defaultManifestPath(): string;
+declare function listDeclaredScopedDeps(repoRoot: string): string[];
+declare function resolveSiblingInstallPath(repoRoot: string, packageName: string, manifest: ConsumerScopesManifest, env?: NodeJS.ProcessEnv): string | null;
+declare function isRegistryOnly(manifest: ConsumerScopesManifest, env: NodeJS.ProcessEnv): boolean;
+declare function scopePatternFromManifest(manifest: ConsumerScopesManifest): RegExp | null;
+declare function manifestOrEmpty(manifest: ConsumerScopesManifest | null): ConsumerScopesManifest;
+
+type ConsumerInstallOptions = {
+    repoRoot?: string;
+    manifestPath?: string;
+    env?: NodeJS.ProcessEnv;
+    quiet?: boolean;
+};
+declare function runConsumerInstall(options?: ConsumerInstallOptions): void;
+
+declare const DEP_BLOCKS: readonly ["dependencies", "devDependencies", "optionalDependencies", "resolutions"];
+type PkgJson = {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
+    resolutions?: Record<string, string>;
+};
+type SiblingPortalPlan = {
+    packageName: string;
+    absolutePath: string;
+    portalSpec: string;
+    previousSpec: string;
+    block: (typeof DEP_BLOCKS)[number];
+};
+/**
+ * Prefer manifest overrides/monorepos; always fall back to org-folder layout
+ * even when there is no consumer-scopes.json (sibling git repos).
+ */
+declare function resolveSiblingForInstall(repoRoot: string, packageName: string, manifest: ConsumerScopesManifest | null, env?: NodeJS.ProcessEnv): string | null;
+declare function planSiblingPortals(repoRoot: string, pkg: PkgJson, options?: {
+    manifest?: ConsumerScopesManifest | null;
+    env?: NodeJS.ProcessEnv;
+}): SiblingPortalPlan[];
+declare function applySiblingPortals(pkg: PkgJson, plans: SiblingPortalPlan[]): PkgJson;
+type FootholdInstallOptions = {
+    repoRoot?: string;
+    yarnArgs?: string[];
+    dryRun?: boolean;
+    env?: NodeJS.ProcessEnv;
+    quiet?: boolean;
+    /** Skip auth ensure (tests). */
+    skipEnsure?: boolean;
+    ensureAuth?: () => {
+        ok: boolean;
+        token?: string | null;
+        message?: string;
+    };
+    runYarn?: (args: string[], cwd: string, env: NodeJS.ProcessEnv) => number;
+};
+type FootholdInstallResult = {
+    status: number;
+    plans: SiblingPortalPlan[];
+    restored: boolean;
+};
+/**
+ * Install with local sibling git checkouts as Yarn `portal:` for this run only.
+ * Restores package.json afterward so committed manifests stay on semver.
+ */
+declare function runFootholdInstall(options?: FootholdInstallOptions): FootholdInstallResult;
+
+type LeakRuleId = 'literal-npm-github-auth' | 'literal-auth-token' | 'github-pat' | 'npm-access-token' | 'literal-env-token' | 'forbidden-path';
+type LeakFinding = {
+    rule: LeakRuleId;
+    repoRoot: string;
+    path: string;
+    line: number;
+    snippet: string;
+    message: string;
+};
+type LeakScanOptions = {
+    repoRoot: string;
+    staged?: boolean;
+    /** When set, only these paths relative to repoRoot (from `git ls-files`). */
+    paths?: string[];
+};
+type LeakScanSummary = {
+    repoRoot: string;
+    findings: LeakFinding[];
+    filesScanned: number;
+};
+
+declare function scanTextContent(repoRoot: string, relPath: string, content: string): LeakFinding[];
+declare function scanRepoForLeaks(options: LeakScanOptions): LeakScanSummary;
+declare function discoverGitRepos(parentDir: string, depth?: number): string[];
+declare function scanManyRepos(repoRoots: string[], staged?: boolean): LeakScanSummary[];
+declare function formatScanReport(summaries: LeakScanSummary[]): string;
+
+type OrgScanConfig = {
+    /** Default 2 — nested monorepos under each root. */
+    depth?: number;
+    roots: string[];
+};
+
+declare function loadOrgScanConfig(path: string): OrgScanConfig;
+declare function resolveRootsFromConfig(configPath: string): {
+    depth: number;
+    repoRoots: string[];
+};
+
+/** Local adopt policy — keep brand roots/scopes out of the published package. */
+type AdoptParentConfig = {
+    /** Absolute, ~/…, or path relative to the adopt config file. */
+    root: string;
+    /** Optional path to a consumer-scopes.json template to copy into each repo. */
+    scopes?: string;
+};
+type AdoptConfig = {
+    depth?: number;
+    /**
+     * Semver or Yarn protocol for npm `foothold` (repo: westlane/foothold).
+     * Default `>=0.0.1`. Use `portal:…` only for local co-dev.
+     */
+    dependency?: string;
+    parents: AdoptParentConfig[];
+};
+
+type ResolvedAdoptParent = {
+    root: string;
+    scopesPath?: string;
+};
+type ResolvedAdoptConfig = {
+    depth: number;
+    dependency: string;
+    parents: ResolvedAdoptParent[];
+};
+declare function loadAdoptConfig(path: string): AdoptConfig;
+declare function resolveAdoptConfig(configPath: string): ResolvedAdoptConfig;
+declare function findParentForRepo(repoRoot: string, parents: ResolvedAdoptParent[]): ResolvedAdoptParent | undefined;
+
+type AdoptResult = {
+    repoRoot: string;
+    status: 'adopted' | 'skipped' | 'error';
+    reason?: string;
+};
+type AdoptOptions = {
+    dependency: string;
+    parents: ResolvedAdoptParent[];
+    dryRun?: boolean;
+    /** Opt-in: copy parent scopes into the repo as `consumer-scopes.json`. */
+    copyScopes?: boolean;
+    forceScopes?: boolean;
+    /** When set with `portal:` dependency, resolve relative portal from this checkout. */
+    portalRoot?: string;
+};
+declare function adoptConsumerRepo(repoRoot: string, options: AdoptOptions): AdoptResult;
+declare function adoptFromResolvedConfig(config: ResolvedAdoptConfig, options: {
+    dryRun?: boolean;
+    forceScopes?: boolean;
+    portalRoot?: string;
+}): AdoptResult[];
+
+type ScopedRegistry = {
+    scope: string;
+    registry: string;
+};
+declare function scopedRegistriesFromManifest(manifest: ConsumerScopesManifest): ScopedRegistry[];
+declare function generateNpmrc(manifest: ConsumerScopesManifest): string;
+declare function mergeYarnrcYaml(existingYaml: string | undefined, manifest: ConsumerScopesManifest): string;
+
+declare function registryBundleHash(npmrc: string, yarnrc: string): string;
+/** @deprecated use registryBundleHash */
+declare function npmrcTemplateHash(content: string): string;
+type WriteRegistryOptions = {
+    repoRoot: string;
+    literal?: boolean;
+    dryRun?: boolean;
+    check?: boolean;
+    token?: string | null;
+    /** Override: static npmrc file instead of generating from consumer-scopes.json */
+    npmrcTemplate?: string;
+};
+type WriteRegistryResult = {
+    wrote: boolean;
+    npmrcPath: string;
+    yarnrcPath: string;
+    npmrc: string;
+    yarnrc: string;
+};
+declare function writeConsumerRegistryFiles(options: WriteRegistryOptions): WriteRegistryResult;
+
+type WorkspaceCheckout = {
+    /** Stable id (often matches consumer-scopes monorepo id). */
+    id: string;
+    /** Path relative to the consumer repo root. */
+    path: string;
+    /** Optional git remote for `doctor --clone`. */
+    repo?: string;
+    /** Optional branch/tag/commit for clone / checkout. */
+    ref?: string;
+    /** File that must exist under the checkout (relative to path). */
+    marker?: string;
+    /** When false, missing checkout is a warning only. Default true. */
+    required?: boolean;
+    /** Env var that overrides `path` (same as consumer-scopes rootEnv). */
+    rootEnv?: string;
+};
+type WorkspaceProveConfig = {
+    ensure?: boolean;
+    writeCheck?: boolean;
+    probe?: boolean;
+    /** Run `yarn install` (or npm) before scripts. Default false. */
+    install?: boolean;
+    /** package.json script names to run after checks. */
+    scripts?: string[];
+};
+/**
+ * Fail-closed pins for cross-machine doctor.
+ * `node` / `packageManager` also fall back from package.json when omitted here.
+ */
+type WorkspaceRuntimeConfig = {
+    /** e.g. `24`, `>=24.0.0`, `^24.0.0` */
+    node?: string;
+    /** Corepack style, e.g. `yarn@4.14.1` or `yarn@^4.14.0` */
+    packageManager?: string;
+    /** `darwin` | `linux` | `win32` (or list) */
+    os?: NodeJS.Platform | NodeJS.Platform[];
+    /** `arm64` | `x64` (or list) */
+    arch?: string | string[];
+};
+type ConsumerWorkspaceManifest = {
+    _doc?: string;
+    checkouts: WorkspaceCheckout[];
+    runtime?: WorkspaceRuntimeConfig;
+    prove?: WorkspaceProveConfig;
+};
+type CheckoutStatus = 'ok' | 'missing' | 'marker-missing';
+type CheckoutReport = {
+    id: string;
+    path: string;
+    absolutePath: string;
+    status: CheckoutStatus;
+    required: boolean;
+    repo?: string;
+    ref?: string;
+    marker?: string;
+    message: string;
+};
+type ProveStepResult = {
+    step: string;
+    ok: boolean;
+    detail?: string;
+};
+type DoctorReport = {
+    repoRoot: string;
+    workspacePath: string | null;
+    derivedFromScopes: boolean;
+    checkouts: CheckoutReport[];
+    cloned: string[];
+    runtime: ProveStepResult[];
+    prove: ProveStepResult[];
+    ok: boolean;
+};
+
+/** vcstool-compatible desk layout (https://github.com/dirk-thomas/vcstool). */
+type DeskRepoEntry = {
+    type: 'git' | string;
+    url: string;
+    /** Branch, tag, or commit (vcstool `version`). */
+    version?: string;
+};
+type DeskReposFile = {
+    repositories: Record<string, DeskRepoEntry>;
+};
+type DeskRepoStatus = 'ok' | 'missing' | 'not-git' | 'wrong-type' | 'error';
+type DeskRepoReport = {
+    path: string;
+    absolutePath: string;
+    status: DeskRepoStatus;
+    url: string;
+    version?: string;
+    message: string;
+};
+type DeskSyncReport = {
+    deskRoot: string;
+    deskFile: string;
+    repos: DeskRepoReport[];
+    cloned: string[];
+    updated: string[];
+    ok: boolean;
+};
+
+declare function resolveConsumerWorkspacePath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string | null;
+declare function loadConsumerWorkspaceManifest(path: string): ConsumerWorkspaceManifest;
+/** Sibling paths implied by consumer-scopes (no clone URLs). */
+declare function deriveCheckoutsFromScopes(manifest: ConsumerScopesManifest): WorkspaceCheckout[];
+type ResolvedWorkspace = {
+    workspacePath: string | null;
+    derivedFromScopes: boolean;
+    manifest: ConsumerWorkspaceManifest;
+};
+/**
+ * Prefer consumer-workspace.json; else derive checkouts from consumer-scopes.
+ * Explicit checkouts merge over derived rows with the same id.
+ */
+declare function resolveWorkspaceForRepo(repoRoot: string, env?: NodeJS.ProcessEnv, explicitWorkspacePath?: string): ResolvedWorkspace | null;
+
+type RunCommand = (command: string, args: string[], options: {
+    cwd: string;
+    env: NodeJS.ProcessEnv;
+}) => SpawnSyncReturns<string>;
+declare function inspectCheckout(repoRoot: string, checkout: WorkspaceCheckout, env?: NodeJS.ProcessEnv): CheckoutReport;
+declare function cloneCheckout(repoRoot: string, checkout: WorkspaceCheckout, env: NodeJS.ProcessEnv, run?: RunCommand): {
+    ok: boolean;
+    detail: string;
+};
+type DoctorOptions = {
+    repoRoot?: string;
+    env?: NodeJS.ProcessEnv;
+    clone?: boolean;
+    prove?: boolean;
+    workspacePath?: string;
+    runCommand?: RunCommand;
+};
+declare function runDoctor(options?: DoctorOptions): Promise<DoctorReport>;
+declare function formatDoctorReport(report: DoctorReport): string;
+
+type DeskRunCommand = (command: string, args: string[], options: {
+    cwd: string;
+    env: NodeJS.ProcessEnv;
+}) => SpawnSyncReturns<string>;
+declare function resolveDeskReposPath(deskRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string | null;
+declare function loadDeskReposFile(path: string): DeskReposFile;
+declare function inspectDeskRepo(deskRoot: string, relPath: string, entry: DeskRepoEntry): DeskRepoReport;
+type DeskSyncOptions = {
+    deskRoot?: string;
+    deskFile?: string;
+    env?: NodeJS.ProcessEnv;
+    /** Clone missing repos. Default true. */
+    clone?: boolean;
+    /** Fetch + checkout version on existing clones. Default false. */
+    update?: boolean;
+    dryRun?: boolean;
+    runCommand?: DeskRunCommand;
+};
+declare function syncDesk(options?: DeskSyncOptions): DeskSyncReport;
+declare function formatDeskSyncReport(report: DeskSyncReport): string;
+/** Map desk repos to consumer-workspace checkouts (paths relative to a consumer under the desk). */
+declare function deskToCheckouts(desk: DeskReposFile, consumerRelPath: string): {
+    id: string;
+    path: string;
+    repo: string;
+    ref?: string;
+    marker: string;
+}[];
+
+type RuntimeProbe = {
+    nodeVersion: string;
+    yarnVersion: string | null;
+    platform: NodeJS.Platform;
+    arch: string;
+};
+declare function readPackageRuntimeHints(repoRoot: string): WorkspaceRuntimeConfig;
+/** Workspace `runtime` wins; fill gaps from package.json engines / packageManager. */
+declare function mergeRuntimeConfig(fromWorkspace: WorkspaceRuntimeConfig | undefined, fromPackage: WorkspaceRuntimeConfig): WorkspaceRuntimeConfig | null;
+declare function checkRuntime(config: WorkspaceRuntimeConfig, probe: RuntimeProbe): ProveStepResult[];
+
+/**
+ * Supports: `24`, `24.0.0`, `v24.1.0`, `>=24`, `>=24.0.0`, `^24.0.0`, `yarn@4.14.1` (strips name@).
+ */
+declare function satisfiesVersion(actualRaw: string, rangeRaw: string): boolean;
+
+export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type CheckoutReport, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type LeakFinding, type LeakRuleId, type LeakScanSummary, type MonorepoConfig, type OrgScanConfig, type PackageOverrideConfig, type ProbeResult, type ProveStepResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, applyEnsureToProcess, applySiblingPortals, bundledExampleManifestPath, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, findOrgFolder, findParentForRepo, formatDeskSyncReport, formatDoctorReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, loadAdoptConfig, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeYarnrcYaml, normalizeToken, npmrcTemplateHash, parseScopedPackageName, planSiblingPortals, probeGitHubPackages, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDeskReposPath, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConsumerInstall, runDoctor, runFootholdInstall, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };

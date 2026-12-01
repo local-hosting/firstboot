@@ -69,8 +69,9 @@ export function resolveNamedPackageInCheckout(
 
 /**
  * Sibling checkout without portal metadata (org-folder layout):
- * - same org folder as consumer → `../shortName`
- * - other org → `../../{scope}/shortName`
+ * - direct neighbor → `../shortName` (desk + CI checkouts into a shared parent)
+ * - org folder named like the npm scope → `{org}/{shortName}` (walk-up)
+ * - cross-org → `../../{scope}/shortName`
  * Requires package.json `name` to match (skips workspace roots that only host packages/).
  */
 export function resolvePackageRootFromOrgLayout(
@@ -82,6 +83,13 @@ export function resolvePackageRootFromOrgLayout(
 
   const scopeFolder = parsed.scope.slice(1)
   const { shortName } = parsed
+
+  // CI org-folder layout: GITHUB_WORKSPACE parent is the repo name, not the npm scope.
+  const directSibling = resolveNamedPackageInCheckout(
+    resolve(repoRoot, '..', shortName),
+    packageName,
+  )
+  if (directSibling) return directSibling
 
   const orgFolder = findOrgFolder(repoRoot, scopeFolder)
   if (orgFolder) {
