@@ -18,6 +18,10 @@ inputs:
     description: Depth for --parent discovery (default 1)
     required: false
     default: '1'
+  foothold-version:
+    description: npm foothold version for npx when dist/cli.js is absent
+    required: false
+    default: '0.0.3'
 runs:
   using: composite
   steps:
@@ -28,6 +32,7 @@ runs:
         FOOTHOLD_SCAN_CONFIG: ${{ inputs.config }}
         FOOTHOLD_SCAN_PARENT: ${{ inputs.parent }}
         FOOTHOLD_SCAN_DEPTH: ${{ inputs.depth }}
+        FOOTHOLD_NPM_VERSION: ${{ inputs.foothold-version }}
       run: |
         set -euo pipefail
         args=(scan)
@@ -40,7 +45,7 @@ runs:
           if [[ -f dist/cli.js ]]; then
             node dist/cli.js "$@"
           else
-            npx --yes --package=foothold@0.0.4 -- foothold "$@"
+            npx --yes --package="foothold@${FOOTHOLD_NPM_VERSION}" -- foothold "$@"
           fi
         }
         run_foothold "${args[@]}"

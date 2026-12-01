@@ -7,10 +7,13 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   scan:
     runs-on: ubuntu-latest
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - run: corepack enable

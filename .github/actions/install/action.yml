@@ -1,11 +1,12 @@
-# Composite — CI install via foothold (registry by default).
+# Composite — CI install via foothold.
+# Consumers: uses: westlane/foothold/.github/actions/install@<full-sha>
 name: foothold install
-description: Run foothold install (registry-only by default) with packages auth from GITHUB_TOKEN
+description: Run foothold install with packages auth from GITHUB_TOKEN
 inputs:
   registry-only:
-    description: Set CONSUMER_REGISTRY_ONLY=1 (skip sibling portals)
+    description: Set CONSUMER_REGISTRY_ONLY=1 (skip local checkouts when present)
     required: false
-    default: 'true'
+    default: 'false'
   immutable:
     description: Pass --immutable to yarn install
     required: false
@@ -18,6 +19,10 @@ inputs:
     description: Optional packages token; defaults to github.token
     required: false
     default: ''
+  foothold-version:
+    description: npm foothold version for npx when dist/cli.js is absent
+    required: false
+    default: '0.0.3'
 runs:
   using: composite
   steps:
@@ -27,6 +32,7 @@ runs:
       env:
         FOOTHOLD_REGISTRY_ONLY: ${{ inputs.registry-only }}
         FOOTHOLD_IMMUTABLE: ${{ inputs.immutable }}
+        FOOTHOLD_NPM_VERSION: ${{ inputs.foothold-version }}
         INPUT_TOKEN: ${{ inputs.token }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
@@ -39,7 +45,7 @@ runs:
           if [[ -f dist/cli.js ]]; then
             node dist/cli.js "$@"
           else
-            npx --yes --package=foothold@0.0.4 -- foothold "$@"
+            npx --yes --package="foothold@${FOOTHOLD_NPM_VERSION}" -- foothold "$@"
           fi
         }
         if [[ "${FOOTHOLD_IMMUTABLE}" == "true" ]]; then
