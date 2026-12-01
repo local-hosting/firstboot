@@ -23,7 +23,7 @@ In each product repo:
     "postinstall": "foothold consumer-install"
   },
   "devDependencies": {
-    "foothold": ">=0.0.4"
+    "foothold": ">=0.0.5"
   }
 }
 ```

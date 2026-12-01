@@ -163,16 +163,15 @@ async function main(): Promise<void> {
         console.error(`❌ ${ensured.message ?? 'GitHub Packages auth required'}`)
         process.exit(1)
       }
+      // Always ephemeral (absolute yarnPath + literal token). --literal-auth kept for compat.
       const childEnv: NodeJS.ProcessEnv = { ...process.env }
-      if (flag('--literal-auth')) {
-        try {
-          const ephemeral = createEphemeralRegistryAuth(repoRoot(), ensured.token)
-          Object.assign(childEnv, ephemeral.env)
-        } catch (err) {
-          console.error(`❌ literal-auth: ${err instanceof Error ? err.message : err}`)
-          process.exit(1)
-        }
+      try {
+        Object.assign(childEnv, createEphemeralRegistryAuth(repoRoot(), ensured.token).env)
+      } catch (err) {
+        console.error(`❌ registry auth: ${err instanceof Error ? err.message : err}`)
+        process.exit(1)
       }
+      void flag('--literal-auth')
       const cmd = argv.slice(dash + 1)
       const { spawnSync } = await import('node:child_process')
       const r = spawnSync(cmd[0]!, cmd.slice(1), {
