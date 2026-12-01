@@ -33,6 +33,10 @@ export function bundledExampleDependencyPolicyPath(): string {
   return join(packageRootDir(), 'defaults/dependency-policy.example.json')
 }
 
+export function bundledExampleBrandScanPath(): string {
+  return join(packageRootDir(), 'defaults/brand-scan.example.json')
+}
+
 /** Walk parents for desk `dependency-policy.json` (sibling to consumer-scopes). */
 export function deskDependencyPolicyCandidates(
   repoRoot: string,

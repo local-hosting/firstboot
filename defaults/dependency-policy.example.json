@@ -3,7 +3,7 @@
   "onlyIfPresent": true,
   "resolutions": {
     "handlebars": "^4.7.10",
-    "object-assign": "npm:@socketregistry/object-assign@^1",
+    "object-assign": "npm:@other/object-assign-shim@^1",
     "vite": "^8.4.0"
   },
   "devDependencies": {

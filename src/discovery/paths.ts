@@ -13,7 +13,18 @@ export function consumerOrgFolderName(repoRoot: string): string {
   return basename(resolve(repoRoot, '..'))
 }
 
-/** Walk parents until a folder named like the npm scope (e.g. `local-hosting`). */
+/** npm scope without `@` (e.g. `my-org`); on disk org buckets may use either basename. */
+export function orgFolderBasenames(scopeFolder: string): string[] {
+  const bare = scopeFolder.startsWith('@') ? scopeFolder.slice(1) : scopeFolder
+  return [bare, `@${bare}`]
+}
+
+export function matchesOrgFolderBasename(parentBasename: string, scopeFolder: string): boolean {
+  if (parentBasename === scopeFolder) return true
+  return parentBasename === `@${scopeFolder}`
+}
+
+/** Walk parents until a folder named like the npm scope (`my-org` or `@my-org`). */
 export function findOrgFolder(
   repoRoot: string,
   scopeFolder: string,
@@ -22,7 +33,7 @@ export function findOrgFolder(
   let dir = resolve(repoRoot)
   for (let i = 0; i < maxDepth; i++) {
     const parent = resolve(dir, '..')
-    if (basename(parent) === scopeFolder) return parent
+    if (matchesOrgFolderBasename(basename(parent), scopeFolder)) return parent
     if (parent === dir) break
     dir = parent
   }
@@ -70,8 +81,8 @@ export function resolveNamedPackageInCheckout(
 /**
  * Sibling checkout without portal metadata (org-folder layout):
  * - direct neighbor → `../shortName` (desk + CI checkouts into a shared parent)
- * - org folder named like the npm scope → `{org}/{shortName}` (walk-up)
- * - cross-org → `../../{scope}/shortName`
+ * - org folder named like the npm scope → `{org}/{shortName}` (walk-up; `{org}` = `my-org` or `@my-org`)
+ * - cross-org → `../../{scope}/shortName` (same org basename variants)
  * Requires package.json `name` to match (skips workspace roots that only host packages/).
  */
 export function resolvePackageRootFromOrgLayout(
@@ -97,9 +108,13 @@ export function resolvePackageRootFromOrgLayout(
     if (hit) return hit
   }
 
-  // Cross-org: ../../{scope}/{shortName} from a top-level sibling checkout
-  const crossOrg = resolve(repoRoot, '../..', scopeFolder, shortName)
-  return resolveNamedPackageInCheckout(crossOrg, packageName)
+  // Cross-org: ../../{scope}/{shortName} (scope folder may be `my-org` or `@my-org`)
+  for (const orgBasename of orgFolderBasenames(scopeFolder)) {
+    const crossOrg = resolve(repoRoot, '../..', orgBasename, shortName)
+    const hit = resolveNamedPackageInCheckout(crossOrg, packageName)
+    if (hit) return hit
+  }
+  return null
 }
 
 export function resolveRootFromEnv(env: NodeJS.ProcessEnv, key: string | undefined, defaultRel: string, repoRoot: string): string {

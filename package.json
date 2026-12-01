@@ -27,6 +27,7 @@
     "./defaults/org-scan.example.json": "./defaults/org-scan.example.json",
     "./defaults/adopt.example.json": "./defaults/adopt.example.json",
     "./defaults/dependency-policy.example.json": "./defaults/dependency-policy.example.json",
+    "./defaults/brand-scan.example.json": "./defaults/brand-scan.example.json",
     "./defaults/consumer-workspace.example.json": "./defaults/consumer-workspace.example.json",
     "./defaults/desk.repos.example.yaml": "./defaults/desk.repos.example.yaml",
     "./defaults/consumer.npmrc.template": "./defaults/consumer.npmrc.template"

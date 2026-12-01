@@ -1,0 +1,6 @@
+{
+  "_doc": "User or desk brand inventory for `foothold scan`. Prefer ~/.config/foothold/brand-scan.json (not committed to westlane packages). Desk: .github/foothold/brand-scan.json. Env: FOOTHOLD_BRAND_SCAN_PATH. Needles are case-insensitive substrings — use placeholders here; real product names stay outside published packages.",
+  "needles": ["example-forbidden-org"],
+  "include": ["src/", "tests/", "defaults/", "README.md", "AGENTS.md"],
+  "exclude": ["src/scan/"]
+}

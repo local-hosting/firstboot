@@ -58,31 +58,57 @@ describe('resolveSiblingInstallPath', () => {
 
   it('falls back to org-folder siblings when scope lists registry only', () => {
     const base = mkdtempSync(join(tmpdir(), 'dr-org-'))
-    const consumer = join(base, 'local-hosting', 'composer')
-    const airframe = join(base, 'local-hosting', 'airframe')
+    const consumer = join(base, 'my-org', 'app')
+    const widget = join(base, 'my-org', 'widget')
     mkdirSync(consumer, { recursive: true })
-    mkdirSync(airframe, { recursive: true })
+    mkdirSync(widget, { recursive: true })
     writeFileSync(
-      join(airframe, 'package.json'),
-      JSON.stringify({ name: '@local-hosting/airframe', version: '0.1.0' }),
+      join(widget, 'package.json'),
+      JSON.stringify({ name: '@my-org/widget', version: '0.1.0' }),
     )
     writeFileSync(
       join(consumer, 'package.json'),
-      JSON.stringify({ dependencies: { '@local-hosting/airframe': '^0.1.0' } }),
+      JSON.stringify({ dependencies: { '@my-org/widget': '^0.1.0' } }),
     )
     writeFileSync(
       join(consumer, 'consumer-scopes.json'),
       JSON.stringify({
         scopes: {
-          '@local-hosting': { registry: 'https://npm.pkg.github.com' },
+          '@my-org': { registry: 'https://npm.pkg.github.com' },
         },
       }),
     )
 
     const manifest = loadConsumerScopesManifest(join(consumer, 'consumer-scopes.json'))
-    expect(resolveSiblingInstallPath(consumer, '@local-hosting/airframe', manifest, {})).toBe(
-      airframe,
+    expect(resolveSiblingInstallPath(consumer, '@my-org/widget', manifest, {})).toBe(widget)
+  })
+
+  it('falls back when org bucket uses @scope basename on disk', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dr-org-at-'))
+    const consumer = join(base, '@my-org', 'app')
+    const core = join(base, '@my-org', 'core')
+    mkdirSync(consumer, { recursive: true })
+    mkdirSync(core, { recursive: true })
+    writeFileSync(
+      join(core, 'package.json'),
+      JSON.stringify({ name: '@my-org/core', version: '0.1.0' }),
     )
+    writeFileSync(
+      join(consumer, 'package.json'),
+      JSON.stringify({ dependencies: { '@my-org/core': '^0.1.0' } }),
+    )
+
+    writeFileSync(
+      join(consumer, 'consumer-scopes.json'),
+      JSON.stringify({
+        scopes: {
+          '@my-org': { registry: 'https://npm.pkg.github.com' },
+        },
+      }),
+    )
+    const manifest = loadConsumerScopesManifest(join(consumer, 'consumer-scopes.json'))
+    expect(resolvePackageRootFromOrgLayout(consumer, '@my-org/core')).toBe(core)
+    expect(resolveSiblingInstallPath(consumer, '@my-org/core', manifest, {})).toBe(core)
   })
 
   it('example manifest documents registry-only and monorepo scopes', () => {
@@ -95,56 +121,70 @@ describe('resolveSiblingInstallPath', () => {
 describe('resolvePackageRootFromOrgLayout', () => {
   it('skips workspace roots and resolves packages/<shortName> by package name', () => {
     const base = mkdtempSync(join(tmpdir(), 'dr-nested-'))
-    const consumer = join(base, 'local-hosting', 'composer')
-    const twinfile = join(base, 'local-hosting', 'twinfile')
+    const consumer = join(base, 'my-org', 'app')
+    const format = join(base, 'my-org', 'format')
     mkdirSync(consumer, { recursive: true })
-    mkdirSync(join(twinfile, 'packages', 'twinfile'), { recursive: true })
+    mkdirSync(join(format, 'packages', 'format'), { recursive: true })
     writeFileSync(
-      join(twinfile, 'package.json'),
-      JSON.stringify({ name: '@local-hosting/twinfile-workspace', private: true }),
+      join(format, 'package.json'),
+      JSON.stringify({ name: '@my-org/format-workspace', private: true }),
     )
     writeFileSync(
-      join(twinfile, 'packages', 'twinfile', 'package.json'),
-      JSON.stringify({ name: '@local-hosting/twinfile', version: '1.0.0' }),
+      join(format, 'packages', 'format', 'package.json'),
+      JSON.stringify({ name: '@my-org/format', version: '1.0.0' }),
     )
 
-    expect(resolvePackageRootFromOrgLayout(consumer, '@local-hosting/twinfile')).toBe(
-      join(twinfile, 'packages', 'twinfile'),
+    expect(resolvePackageRootFromOrgLayout(consumer, '@my-org/format')).toBe(
+      join(format, 'packages', 'format'),
     )
   })
 
   it('finds publish package under packages/* when folder name ≠ shortName', () => {
-    const base = mkdtempSync(join(tmpdir(), 'dr-did-'))
-    const consumer = join(base, 'local-hosting', 'composer')
-    const did = join(base, 'local-hosting', 'did')
+    const base = mkdtempSync(join(tmpdir(), 'dr-legacy-'))
+    const consumer = join(base, 'my-org', 'app')
+    const legacy = join(base, 'my-org', 'legacy')
     mkdirSync(consumer, { recursive: true })
-    mkdirSync(join(did, 'packages', 'js'), { recursive: true })
+    mkdirSync(join(legacy, 'packages', 'js'), { recursive: true })
     writeFileSync(
-      join(did, 'package.json'),
-      JSON.stringify({ name: 'local-hosting-did-workspace', private: true }),
+      join(legacy, 'package.json'),
+      JSON.stringify({ name: 'my-org-legacy-workspace', private: true }),
     )
     writeFileSync(
-      join(did, 'packages', 'js', 'package.json'),
-      JSON.stringify({ name: '@local-hosting/did', version: '0.1.0' }),
+      join(legacy, 'packages', 'js', 'package.json'),
+      JSON.stringify({ name: '@my-org/legacy', version: '0.1.0' }),
     )
 
-    expect(resolvePackageRootFromOrgLayout(consumer, '@local-hosting/did')).toBe(
-      join(did, 'packages', 'js'),
+    expect(resolvePackageRootFromOrgLayout(consumer, '@my-org/legacy')).toBe(
+      join(legacy, 'packages', 'js'),
     )
   })
 
   it('walks up from nested packages/* consumers to the org folder', () => {
     const base = mkdtempSync(join(tmpdir(), 'dr-nested-pkg-'))
-    const consumer = join(base, 'local-hosting', 'ui', 'packages', 'ds')
-    const airframe = join(base, 'local-hosting', 'airframe')
+    const consumer = join(base, 'my-org', 'ui', 'packages', 'ds')
+    const widget = join(base, 'my-org', 'widget')
     mkdirSync(consumer, { recursive: true })
-    mkdirSync(airframe, { recursive: true })
+    mkdirSync(widget, { recursive: true })
     writeFileSync(
-      join(airframe, 'package.json'),
-      JSON.stringify({ name: '@local-hosting/airframe', version: '0.1.0' }),
+      join(widget, 'package.json'),
+      JSON.stringify({ name: '@my-org/widget', version: '0.1.0' }),
     )
 
-    expect(resolvePackageRootFromOrgLayout(consumer, '@local-hosting/airframe')).toBe(airframe)
+    expect(resolvePackageRootFromOrgLayout(consumer, '@my-org/widget')).toBe(widget)
+  })
+
+  it('resolves cross-org checkout when org bucket is `@my-org` on disk', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dr-cross-at-'))
+    const consumer = join(base, 'other-vendor', 'app')
+    const core = join(base, '@my-org', 'core')
+    mkdirSync(consumer, { recursive: true })
+    mkdirSync(core, { recursive: true })
+    writeFileSync(
+      join(core, 'package.json'),
+      JSON.stringify({ name: '@my-org/core', version: '0.1.0' }),
+    )
+
+    expect(resolvePackageRootFromOrgLayout(consumer, '@my-org/core')).toBe(core)
   })
 
   it('resolves GHA-style siblings when parent folder is not the npm scope name', () => {
@@ -155,9 +195,9 @@ describe('resolvePackageRootFromOrgLayout', () => {
     mkdirSync(sibling, { recursive: true })
     writeFileSync(
       join(sibling, 'package.json'),
-      JSON.stringify({ name: '@local-hosting/ai-local', version: '0.1.0' }),
+      JSON.stringify({ name: '@my-org/ai-local', version: '0.1.0' }),
     )
 
-    expect(resolvePackageRootFromOrgLayout(consumer, '@local-hosting/ai-local')).toBe(sibling)
+    expect(resolvePackageRootFromOrgLayout(consumer, '@my-org/ai-local')).toBe(sibling)
   })
 })

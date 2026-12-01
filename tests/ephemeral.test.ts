@@ -15,7 +15,7 @@ describe('createEphemeralRegistryAuth', () => {
       join(root, 'consumer-scopes.json'),
       JSON.stringify({
         scopes: {
-          '@accord-labs': { registry: 'https://npm.pkg.github.com' },
+          '@my-org': { registry: 'https://npm.pkg.github.com' },
         },
       }),
     )
@@ -44,7 +44,7 @@ describe('createEphemeralRegistryAuth', () => {
       join(root, 'consumer-scopes.json'),
       JSON.stringify({
         scopes: {
-          '@local-hosting': { registry: 'https://npm.pkg.github.com' },
+          '@my-org': { registry: 'https://npm.pkg.github.com' },
         },
       }),
     )
@@ -53,7 +53,7 @@ describe('createEphemeralRegistryAuth', () => {
       [
         'nodeLinker: node-modules',
         'npmScopes:',
-        '  local-hosting:',
+        '  my-org:',
         '    npmRegistryServer: https://npm.pkg.github.com',
         '    npmAuthToken: "${NODE_AUTH_TOKEN:-}"',
         '    npmAlwaysAuth: true',
