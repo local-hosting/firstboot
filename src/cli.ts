@@ -1,0 +1,339 @@
+#!/usr/bin/env node
+import { applyEnsureToProcess, ensureGitHubPackagesAuth } from './auth/ensure.js'
+import { probeGitHubPackages } from './auth/probe.js'
+import { readGitHubPackagesToken } from './auth/token.js'
+import { runConsumerInstall } from './install/consumer-install.js'
+import { writeConsumerRegistryFiles } from './npmrc/templates.js'
+import { bundledExampleManifestPath, packageRootDir } from './config/paths.js'
+import { copyFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { adoptFromResolvedConfig } from './adopt/adopt-consumer.js'
+import { resolveAdoptConfig, resolveAdoptParent } from './adopt/config.js'
+import { resolveRootsFromConfig } from './scan/config.js'
+import {
+  discoverGitRepos,
+  formatScanReport,
+  scanManyRepos,
+} from './scan/leaks.js'
+import { formatDoctorReport, runDoctor } from './workspace/doctor.js'
+import { formatDeskSyncReport, syncDesk } from './workspace/desk.js'
+
+const argv = process.argv.slice(2)
+const command = argv[0]
+
+function flag(name: string): boolean {
+  return argv.includes(name)
+}
+
+function option(name: string): string | undefined {
+  const idx = argv.indexOf(name)
+  if (idx === -1 || idx + 1 >= argv.length) return undefined
+  return argv[idx + 1]
+}
+
+function repoRoot(): string {
+  return option('--cwd') ?? process.cwd()
+}
+
+function packageRootFromCli(): string {
+  return packageRootDir()
+}
+
+async function main(): Promise<void> {
+  if (!command || command === 'help' || flag('--help')) {
+    console.log(`usage:
+  firstboot ensure [--export]
+  firstboot write [--literal] [--check] [--dry-run] [--cwd path] [--template npmrc]
+  firstboot probe [--cwd path]
+  firstboot consumer-install [--cwd path]
+  firstboot init [--cwd path] [--copy-examples]
+  firstboot scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--staged] [--json]
+  firstboot adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
+  firstboot adopt --parent dir [--scopes file]... [--depth n] [--dependency semver] [--dry-run] [--force-scopes] [--portal]
+  firstboot doctor [--cwd path] [--clone] [--prove] [--json]
+  firstboot desk sync [--cwd deskRoot] [--file desk.repos.yaml] [--update] [--dry-run] [--json]
+  firstboot desk check [--cwd deskRoot] [--file desk.repos.yaml] [--json]
+`)
+    process.exit(0)
+  }
+
+  switch (command) {
+    case 'ensure': {
+      if (flag('--export')) {
+        applyEnsureToProcess()
+      }
+      const result = ensureGitHubPackagesAuth()
+      if (!result.ok) {
+        console.error(`❌ ${result.message}`)
+        process.exit(1)
+      }
+      if (flag('--export')) {
+        for (const [k, v] of Object.entries(result.exports)) {
+          console.log(`export ${k}=${JSON.stringify(v)}`)
+        }
+      } else {
+        console.log('✅ GitHub Packages auth ok')
+      }
+      break
+    }
+    case 'write': {
+      const token = readGitHubPackagesToken()
+      if (flag('--literal') && !token) {
+        console.error('❌ write --literal requires a token in env or gh')
+        process.exit(1)
+      }
+      try {
+        const result = writeConsumerRegistryFiles({
+          repoRoot: repoRoot(),
+          literal: flag('--literal'),
+          check: flag('--check'),
+          dryRun: flag('--dry-run'),
+          token,
+          npmrcTemplate: option('--template'),
+        })
+        if (flag('--check')) {
+          console.log('✅ .npmrc and .yarnrc.yml match consumer-scopes')
+        } else if (!flag('--dry-run')) {
+          console.log(`✅ wrote ${result.npmrcPath}`)
+          console.log(`✅ wrote ${result.yarnrcPath}`)
+        } else {
+          process.stdout.write(result.npmrc)
+          process.stdout.write('\n---\n')
+          process.stdout.write(result.yarnrc)
+        }
+      } catch (err) {
+        console.error(`❌ ${err instanceof Error ? err.message : err}`)
+        process.exit(1)
+      }
+      break
+    }
+    case 'probe': {
+      const result = await probeGitHubPackages(repoRoot())
+      for (const row of result.packages) {
+        console.log(`${row.name}: ${row.status}`)
+      }
+      if (!result.ok) {
+        console.error(`❌ ${result.message}`)
+        process.exit(1)
+      }
+      console.log('✅ probe ok')
+      break
+    }
+    case 'consumer-install': {
+      runConsumerInstall({ repoRoot: repoRoot() })
+      break
+    }
+    case 'run': {
+      const dash = argv.indexOf('--')
+      if (dash === -1 || dash + 1 >= argv.length) {
+        console.error('usage: firstboot run -- <command> [args...]')
+        process.exit(1)
+      }
+      applyEnsureToProcess()
+      const cmd = argv.slice(dash + 1)
+      const { spawnSync } = await import('node:child_process')
+      const r = spawnSync(cmd[0]!, cmd.slice(1), { stdio: 'inherit', shell: false, env: process.env })
+      process.exit(r.status ?? 1)
+    }
+    case 'adopt': {
+      const configPath =
+        option('--config') ??
+        process.env.FIRSTBOOT_ADOPT_CONFIG ??
+        process.env.DEV_REGISTRY_ADOPT_CONFIG
+      const depthRaw = option('--depth')
+      const depth = depthRaw ? Number.parseInt(depthRaw, 10) : 2
+      const dependencyFlag = option('--dependency')
+      const usePortal = flag('--portal')
+
+      let resolved
+      if (configPath) {
+        resolved = resolveAdoptConfig(resolve(configPath))
+        if (dependencyFlag) resolved = { ...resolved, dependency: dependencyFlag }
+      } else {
+        const parents: { root: string; scopes?: string }[] = []
+        for (let i = 0; i < argv.length; i++) {
+          if (argv[i] === '--parent' && argv[i + 1]) {
+            parents.push({ root: argv[++i]! })
+            continue
+          }
+          if (argv[i] === '--scopes' && argv[i + 1]) {
+            const scopes = argv[++i]!
+            const last = parents[parents.length - 1]
+            if (!last) {
+              console.error('adopt: --scopes must follow a --parent')
+              process.exit(1)
+            }
+            last.scopes = scopes
+          }
+        }
+        if (parents.length === 0) {
+          console.error(
+            'adopt requires --config <file> (or FIRSTBOOT_ADOPT_CONFIG) or --parent dir [--scopes file]',
+          )
+          process.exit(1)
+        }
+        const base = process.cwd()
+        resolved = {
+          depth: Number.isFinite(depth) ? depth : 2,
+          dependency: dependencyFlag ?? '^1.0.0',
+          parents: parents.map((p) => resolveAdoptParent(p, base)),
+        }
+      }
+
+      if (usePortal) {
+        resolved = { ...resolved, dependency: 'portal:.' }
+      }
+
+      const results = adoptFromResolvedConfig(resolved, {
+        dryRun: flag('--dry-run'),
+        forceScopes: flag('--force-scopes'),
+        portalRoot: usePortal ? packageRootFromCli() : undefined,
+      })
+      const adopted = results.filter((r) => r.status === 'adopted')
+      const skipped = results.filter((r) => r.status === 'skipped')
+      const errors = results.filter((r) => r.status === 'error')
+      for (const r of adopted) {
+        console.log(`✅ adopted ${r.repoRoot}`)
+      }
+      for (const r of errors) {
+        console.error(`❌ ${r.repoRoot}: ${r.reason}`)
+      }
+      if (flag('--dry-run')) {
+        console.log(`dry-run: would adopt ${adopted.length}, skip ${skipped.length}`)
+      } else {
+        console.log(`adopted ${adopted.length}, skipped ${skipped.length}, errors ${errors.length}`)
+      }
+      process.exit(errors.length > 0 ? 1 : 0)
+      break
+    }
+    case 'scan': {
+      const staged = flag('--staged')
+      const parent = option('--parent')
+      const configPath =
+        option('--config') ??
+        process.env.FIRSTBOOT_SCAN_CONFIG ??
+        process.env.DEV_REGISTRY_SCAN_CONFIG
+      const depthRaw = option('--depth')
+      const depth = depthRaw ? Number.parseInt(depthRaw, 10) : 1
+      let roots: string[]
+      if (configPath) {
+        const resolved = resolveRootsFromConfig(resolve(configPath))
+        roots = resolved.repoRoots
+      } else if (parent) {
+        roots = discoverGitRepos(resolve(parent), Number.isFinite(depth) ? depth : 1)
+      } else {
+        roots = [repoRoot()]
+      }
+      if (roots.length === 0) {
+        console.error('❌ No git repositories found to scan')
+        process.exit(1)
+      }
+      const summaries = scanManyRepos(roots, staged)
+      if (flag('--json')) {
+        console.log(JSON.stringify({ summaries }, null, 2))
+      } else {
+        const withFindings = summaries.filter((s) => s.findings.length > 0)
+        if (withFindings.length > 0) {
+          console.error(formatScanReport(withFindings))
+        }
+        for (const s of summaries) {
+          if (s.findings.length === 0) {
+            console.log(`✅ ${s.repoRoot} (${s.filesScanned} file(s))`)
+          }
+        }
+        if (withFindings.length === 0) {
+          console.log(
+            `✅ No registry token leaks (${summaries.length} repo(s))`,
+          )
+        }
+      }
+      const failed = summaries.some((s) => s.findings.length > 0)
+      process.exit(failed ? 1 : 0)
+      break
+    }
+    case 'init': {
+      const root = repoRoot()
+      const pkgPath = join(root, 'package.json')
+      if (!existsSync(pkgPath)) {
+        console.error('❌ package.json not found')
+        process.exit(1)
+      }
+      if (flag('--copy-examples')) {
+        copyFileSync(bundledExampleManifestPath(), join(root, 'consumer-scopes.json'))
+        console.log('✅ copied consumer-scopes.example → consumer-scopes.json (edit scopes)')
+      }
+      writeConsumerRegistryFiles({ repoRoot: root })
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+        scripts?: Record<string, string>
+        devDependencies?: Record<string, string>
+      }
+      pkg.scripts ??= {}
+      if (!pkg.scripts.postinstall?.includes('consumer-install')) {
+        pkg.scripts.postinstall =
+          pkg.scripts.postinstall
+            ? `${pkg.scripts.postinstall} && consumer-install`
+            : 'consumer-install'
+      }
+      pkg.devDependencies ??= {}
+      if (!pkg.devDependencies['firstboot']) {
+        pkg.devDependencies['firstboot'] = '^1.0.0'
+      }
+      const { writeFileSync } = await import('node:fs')
+      writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
+      console.log('✅ init: .npmrc + .yarnrc.yml + postinstall + devDependency (review package.json)')
+      break
+    }
+    case 'doctor': {
+      const report = await runDoctor({
+        repoRoot: repoRoot(),
+        clone: flag('--clone'),
+        prove: flag('--prove'),
+      })
+      if (flag('--json')) {
+        console.log(JSON.stringify(report, null, 2))
+      } else {
+        const text = formatDoctorReport(report)
+        if (report.ok) console.log(text)
+        else console.error(text)
+      }
+      process.exit(report.ok ? 0 : 1)
+      break
+    }
+    case 'desk': {
+      const sub = argv[1]
+      if (sub !== 'sync' && sub !== 'check') {
+        console.error('usage: firstboot desk sync|check [--cwd deskRoot] [--file desk.repos.yaml]')
+        process.exit(1)
+      }
+      try {
+        const report = syncDesk({
+          deskRoot: repoRoot(),
+          deskFile: option('--file'),
+          clone: sub === 'sync',
+          update: sub === 'sync' && flag('--update'),
+          dryRun: flag('--dry-run'),
+        })
+        if (flag('--json')) console.log(JSON.stringify(report, null, 2))
+        else {
+          const text = formatDeskSyncReport(report)
+          if (report.ok) console.log(text)
+          else console.error(text)
+        }
+        process.exit(report.ok ? 0 : 1)
+      } catch (err) {
+        console.error(`❌ ${err instanceof Error ? err.message : err}`)
+        process.exit(1)
+      }
+      break
+    }
+    default:
+      console.error(`unknown command: ${command}`)
+      process.exit(1)
+  }
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})
