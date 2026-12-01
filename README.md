@@ -10,11 +10,24 @@ Repo: [westlane/foothold](https://github.com/westlane/foothold) · npm: **`footh
 |------|---------|
 | `consumer-scopes.json` | Scopes, optional monorepo roots, probe packages; **`registry` per scope** drives `foothold write` |
 
-Declaring a scope is enough for **org-folder sibling linking** (`../pkg` when the folder name matches and `package.json` `name` matches). Use `monorepos` only for real `packages/*` trees — not an org directory of sibling git repos.
+Declaring a scope is enough for **registry auth**. Sibling git repos do **not** need a scopes file — org-folder layout finds `../pkg` when `package.json` `name` matches. Use `monorepos` only for real `packages/*` trees.
 
-Resolution order: `CONSUMER_SCOPES_PATH` → `package.json` `consumerInstall.manifest` → `consumer-scopes.json` → `tooling/` or `config/` paths.
+**Prefer one user/desk scopes file** over copies in every repo:
 
-Install link order: package overrides → monorepos → org-folder layout.
+- `FOOTHOLD_SCOPES_PATH` / `CONSUMER_SCOPES_PATH`
+- `~/.config/foothold/consumer-scopes.json`
+- else repo `consumer-scopes.json` / `tooling/` / `config/`
+
+### Unpublished local packages
+
+Keep semver in `package.json`. Use **`foothold install`** instead of bare `yarn install`:
+
+1. Rewrites found siblings to Yarn `portal:` for this run only  
+2. Runs `yarn install`  
+3. Restores `package.json`  
+4. Runs `consumer-install` symlinks  
+
+`CONSUMER_REGISTRY_ONLY=1` skips sibling portals (force registry).
 
 ## Quick start
 
@@ -48,7 +61,8 @@ yarn install
 | `foothold doctor` | Verify sibling folder layout (`consumer-workspace.json` or derived from scopes) |
 | `foothold doctor --clone` | Clone missing checkouts that declare `repo` |
 | `foothold doctor --prove` | Layout + ensure + `write --check` + probe + optional scripts |
-| `foothold consumer-install` | Symlinks per **your** `consumer-scopes.json` (postinstall) |
+| `foothold consumer-install` | Symlinks per scopes / org-layout (postinstall) |
+| `foothold install [--] …` | Portal unpublished siblings for this install, then yarn + consumer-install |
 | `foothold scan` | Find literal `_authToken`, PATs, and forbidden paths in git-tracked files |
 | `foothold scan --staged` | Pre-commit style: added lines only |
 | `foothold scan --parent dir` | Scan every git repo under a folder (`--depth 2` for nested monorepos) |

@@ -66,6 +66,19 @@ function gitLsFiles(repoRoot: string): string[] {
   }
 }
 
+function gitStagedPaths(repoRoot: string): string[] {
+  try {
+    const out = execSync('git diff --cached --name-only --diff-filter=ACM -z', {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    return out.split('\0').filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
 function gitStagedAddedLines(repoRoot: string): { path: string; line: number; content: string }[] {
   const rows: { path: string; line: number; content: string }[] = []
   try {
@@ -97,11 +110,27 @@ export function scanRepoForLeaks(options: LeakScanOptions): LeakScanSummary {
   let filesScanned = 0
 
   if (options.staged) {
+    const stagedPaths = gitStagedPaths(repoRoot)
+    for (const rel of stagedPaths) {
+      for (const rule of FORBIDDEN_COMMITTED_PATHS) {
+        if (rule.pattern.test(rel)) {
+          findings.push({
+            rule: 'forbidden-path',
+            repoRoot,
+            path: rel,
+            line: 0,
+            snippet: rel,
+            message: rule.message,
+          })
+          break
+        }
+      }
+    }
     const added = gitStagedAddedLines(repoRoot)
     for (const row of added) {
       findings.push(...scanTextContent(repoRoot, row.path, row.content))
     }
-    filesScanned = added.length
+    filesScanned = Math.max(stagedPaths.length, added.length)
     return { repoRoot, findings, filesScanned }
   }
 

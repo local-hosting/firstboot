@@ -48,4 +48,15 @@ describe('scanRepoForLeaks', () => {
     const summary = scanRepoForLeaks({ repoRoot: root, paths: ['.npmrc'] })
     expect(summary.findings.length).toBeGreaterThan(0)
   })
+
+  it('flags forbidden committed paths', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dr-scan-'))
+    writeFileSync(join(root, '.npmrc.publish'), 'x')
+    writeFileSync(join(root, 'secrets.env'), 'x')
+    const summary = scanRepoForLeaks({
+      repoRoot: root,
+      paths: ['.npmrc.publish', 'secrets.env'],
+    })
+    expect(summary.findings.filter((f) => f.rule === 'forbidden-path')).toHaveLength(2)
+  })
 })
