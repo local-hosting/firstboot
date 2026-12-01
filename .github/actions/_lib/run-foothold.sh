@@ -22,10 +22,16 @@ ensure_action_runtime_deps() {
   if [[ -d "${root}/node_modules/yaml" ]]; then
     return 0
   fi
-  # Only the CLI runtime dep — do not resolve optional peers (@westlane/vite-resolver).
-  local ver
+  # Install yaml in an empty prefix so npm does not read foothold peerDeps
+  # (@westlane/vite-resolver is not on the public registry).
+  local ver tmp
   ver="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).dependencies.yaml" "${root}/package.json")"
-  (cd "${root}" && npm install "yaml@${ver}" --no-save --ignore-scripts --no-audit --no-fund)
+  tmp="$(mktemp -d)"
+  printf '%s\n' '{"private":true}' >"${tmp}/package.json"
+  npm install "yaml@${ver}" --prefix "${tmp}" --ignore-scripts --no-audit --no-fund
+  mkdir -p "${root}/node_modules"
+  cp -a "${tmp}/node_modules/." "${root}/node_modules/"
+  rm -rf "${tmp}"
 }
 
 run_foothold() {
