@@ -1,12 +1,12 @@
-# Composite — CI install via foothold.
-# Consumers: uses: westlane/foothold/.github/actions/install@main
+# Composite — CI install via foothold (registry by default).
+# Consumers: uses: westlane/foothold/.github/actions/install@<sha-or-main>
 name: foothold install
-description: Run foothold install with packages auth from GITHUB_TOKEN
+description: Run foothold install (registry-only by default) with packages auth from GITHUB_TOKEN
 inputs:
   registry-only:
-    description: Set CONSUMER_REGISTRY_ONLY=1 (skip local checkouts when present)
+    description: Set CONSUMER_REGISTRY_ONLY=1 (skip sibling portals)
     required: false
-    default: 'false'
+    default: 'true'
   immutable:
     description: Pass --immutable to yarn install
     required: false
@@ -37,7 +37,7 @@ runs:
           export CONSUMER_REGISTRY_ONLY=1
         fi
         if [[ "${FOOTHOLD_IMMUTABLE}" == "true" ]]; then
-          npx --yes foothold install -- --immutable
+          npx --yes -p foothold foothold install -- --immutable
         else
-          npx --yes foothold install
+          npx --yes -p foothold foothold install
         fi
