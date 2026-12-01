@@ -1,5 +1,5 @@
 # Composite — fail CI when git-tracked files contain literal registry tokens / PATs.
-# Consumers: uses: westlane/foothold/.github/actions/scan@main
+# Consumers: uses: westlane/foothold/.github/actions/scan@<sha-or-main>
 name: foothold scan
 description: Run foothold scan; exit non-zero when literal registry tokens or PATs are found
 inputs:
@@ -37,4 +37,5 @@ runs:
         elif [[ -n "${FOOTHOLD_SCAN_PARENT}" ]]; then
           args+=(--parent "${FOOTHOLD_SCAN_PARENT}" --depth "${FOOTHOLD_SCAN_DEPTH}")
         fi
-        npx --yes foothold "${args[@]}"
+        # -p ensures the package bin is on PATH for npx (bare `npx foothold` can fail on runners)
+        npx --yes -p foothold foothold "${args[@]}"
