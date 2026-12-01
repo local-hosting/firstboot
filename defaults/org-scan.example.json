@@ -1,7 +1,5 @@
 {
-  "_doc": "Copy to a local org-scan.json (or set FOOTHOLD_SCAN_CONFIG). Paths are relative to this file unless absolute.",
-  "depth": 2,
-  "roots": [
-    "."
-  ]
+  "_doc": "Desk file: .github/foothold/org-scan.json. Paths relative to this file; ../.. is usually the desk root.",
+  "depth": 1,
+  "roots": ["../.."]
 }

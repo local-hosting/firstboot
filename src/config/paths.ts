@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export function packageRootDir(): string {
@@ -27,6 +27,99 @@ export function bundledExampleNpmrcPath(): string {
 
 export function bundledExampleYarnrcPath(): string {
   return join(packageRootDir(), 'defaults/consumer.yarnrc.example.yml')
+}
+
+export function bundledExampleDependencyPolicyPath(): string {
+  return join(packageRootDir(), 'defaults/dependency-policy.example.json')
+}
+
+/** Walk parents for desk `dependency-policy.json` (sibling to consumer-scopes). */
+export function deskDependencyPolicyCandidates(
+  repoRoot: string,
+  maxLevels = 8,
+): string[] {
+  const found: string[] = []
+  let dir = repoRoot
+  for (let i = 0; i < maxLevels; i++) {
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+    for (const rel of [
+      '.github/foothold/dependency-policy.json',
+      'foothold/dependency-policy.json',
+    ]) {
+      const candidate = join(dir, rel)
+      if (existsSync(candidate)) found.push(candidate)
+    }
+  }
+  return found
+}
+
+/** Resolve policy: explicit → env → desk walk-up → XDG → repo `dependency-policy.json`. */
+/** Org-wide scan roots file (desk `.github/foothold/org-scan.json`). */
+export function resolveOrgScanConfigPath(
+  repoRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+  explicit?: string,
+): string | null {
+  if (explicit) return resolve(repoRoot, explicit)
+  const fromEnv = env.FOOTHOLD_SCAN_CONFIG
+  if (fromEnv && existsSync(fromEnv)) return fromEnv
+
+  let dir = resolve(repoRoot)
+  for (let i = 0; i < 12; i++) {
+    for (const rel of ['.github/foothold/org-scan.json', 'foothold/org-scan.json']) {
+      const candidate = join(dir, rel)
+      if (existsSync(candidate)) return candidate
+    }
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+
+  const repoCandidates = [
+    join(repoRoot, 'org-scan.json'),
+    join(repoRoot, 'tooling/org-scan.json'),
+  ]
+  for (const path of repoCandidates) {
+    if (existsSync(path)) return path
+  }
+
+  return null
+}
+
+export function resolveDependencyPolicyPath(
+  repoRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+  explicit?: string,
+): string | null {
+  if (explicit) return explicit
+  const fromEnv = env.FOOTHOLD_DEPS_POLICY_PATH
+  if (fromEnv && existsSync(fromEnv)) return fromEnv
+
+  for (const path of deskDependencyPolicyCandidates(repoRoot)) {
+    return path
+  }
+
+  const xdgHome = env.XDG_CONFIG_HOME ?? join(env.HOME ?? homedir(), '.config')
+  const userCandidates = [
+    join(xdgHome, 'foothold', 'dependency-policy.json'),
+    join(env.HOME ?? homedir(), '.foothold', 'dependency-policy.json'),
+  ]
+  for (const path of userCandidates) {
+    if (existsSync(path)) return path
+  }
+
+  const repoCandidates = [
+    join(repoRoot, 'dependency-policy.json'),
+    join(repoRoot, 'tooling/dependency-policy.json'),
+    join(repoRoot, 'config/dependency-policy.json'),
+  ]
+  for (const path of repoCandidates) {
+    if (existsSync(path)) return path
+  }
+
+  return null
 }
 
 export type ConsumerInstallPackageJson = {

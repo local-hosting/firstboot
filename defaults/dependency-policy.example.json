@@ -1,0 +1,13 @@
+{
+  "_doc": "Desk policy for shared Node dependency ranges. Copy to .github/foothold/dependency-policy.json (or ~/.config/foothold/). Run: foothold deps sync --parent .. --depth 2 (dry-run); add --write to apply. resolutions/overrides always merge; direct deps only update existing keys unless onlyIfPresent is false.",
+  "onlyIfPresent": true,
+  "resolutions": {
+    "handlebars": "^4.7.10",
+    "object-assign": "npm:@socketregistry/object-assign@^1",
+    "vite": "^8.4.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

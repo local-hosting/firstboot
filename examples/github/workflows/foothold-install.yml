@@ -18,5 +18,6 @@ jobs:
         with:
           node-version: '26'
       - run: corepack enable
+      # Pin a full SHA in real repos so CLI + action stay lockstep.
       - uses: westlane/foothold/.github/actions/install@main
       - run: yarn ci

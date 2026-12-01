@@ -146,4 +146,18 @@ describe('resolvePackageRootFromOrgLayout', () => {
 
     expect(resolvePackageRootFromOrgLayout(consumer, '@local-hosting/airframe')).toBe(airframe)
   })
+
+  it('resolves GHA-style siblings when parent folder is not the npm scope name', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dr-gha-'))
+    const consumer = join(base, 'spatial-ai', 'spatial-ai', 'spatial-ai')
+    const sibling = join(base, 'spatial-ai', 'spatial-ai', 'ai-local')
+    mkdirSync(consumer, { recursive: true })
+    mkdirSync(sibling, { recursive: true })
+    writeFileSync(
+      join(sibling, 'package.json'),
+      JSON.stringify({ name: '@local-hosting/ai-local', version: '0.1.0' }),
+    )
+
+    expect(resolvePackageRootFromOrgLayout(consumer, '@local-hosting/ai-local')).toBe(sibling)
+  })
 })

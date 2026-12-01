@@ -1,4 +1,5 @@
-# Dogfood scan against this repo (build local CLI first).
+# Dogfood: run committed dist/ (same path consumers get from uses: @sha).
+# Separate job rebuilds only to prove dist/ matches src/.
 name: foothold-scan
 on:
   push:
@@ -12,11 +13,17 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/scan
+
+  dist:
+    runs-on: ubuntu-latest
     env:
       NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      YARN_ENABLE_HARDENED_MODE: "false"
     steps:
       - uses: actions/checkout@v4
       - run: corepack enable
       - run: yarn install --immutable
-      - run: yarn build
-      - uses: ./.github/actions/scan
+      - run: yarn check:dist

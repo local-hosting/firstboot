@@ -1,6 +1,8 @@
 node_modules
-dist
+package-lock.json
 .yarn
 *.log
+.DS_Store
 # Brand / org adopt policy + scopes templates (keep local)
 brands/
+# dist/ is committed so CI actions stay lockstep with uses: …@sha (no separate npx pin).
