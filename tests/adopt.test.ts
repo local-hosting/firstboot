@@ -7,14 +7,14 @@ import { findParentForRepo, resolveAdoptConfig } from '../src/adopt/config.js'
 
 describe('adopt config', () => {
   it('resolves parents and scopes without brand allowlists', () => {
-    const base = mkdtempSync(join(tmpdir(), 'firstboot-adopt-'))
+    const base = mkdtempSync(join(tmpdir(), 'foothold-adopt-'))
     const scopes = join(base, 'scopes.json')
     writeFileSync(scopes, '{"scopes":{}}')
     const configPath = join(base, 'adopt.json')
     writeFileSync(
       configPath,
       JSON.stringify({
-        dependency: '^1.0.0',
+        dependency: '^0.0.1',
         parents: [{ root: join(base, 'org'), scopes: './scopes.json' }],
       }),
     )
@@ -22,7 +22,7 @@ describe('adopt config', () => {
     writeFileSync(join(base, 'org', 'app', 'package.json'), '{"name":"app"}')
 
     const resolved = resolveAdoptConfig(configPath)
-    expect(resolved.dependency).toBe('^1.0.0')
+    expect(resolved.dependency).toBe('^0.0.1')
     expect(resolved.parents[0]?.scopesPath).toBe(scopes)
 
     const parent = findParentForRepo(join(base, 'org', 'app'), resolved.parents)
@@ -30,7 +30,7 @@ describe('adopt config', () => {
   })
 
   it('writes semver dependency and copies scopes from parent config', () => {
-    const base = mkdtempSync(join(tmpdir(), 'firstboot-adopt-repo-'))
+    const base = mkdtempSync(join(tmpdir(), 'foothold-adopt-repo-'))
     const scopes = join(base, 'scopes.json')
     writeFileSync(scopes, '{"probePackages":[],"scopes":{}}')
     const repo = join(base, 'org', 'app')
@@ -38,7 +38,7 @@ describe('adopt config', () => {
     writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'app', scripts: {} }))
 
     const result = adoptConsumerRepo(repo, {
-      dependency: '^1.0.0',
+      dependency: '^0.0.1',
       parents: [{ root: join(base, 'org'), scopesPath: scopes }],
     })
     expect(result.status).toBe('adopted')
@@ -47,8 +47,8 @@ describe('adopt config', () => {
       devDependencies: Record<string, string>
       scripts: Record<string, string>
     }
-    expect(pkg.devDependencies['firstboot']).toBe('^1.0.0')
-    expect(pkg.scripts.postinstall).toBe('consumer-install')
+    expect(pkg.devDependencies['foothold']).toBe('^0.0.1')
+    expect(pkg.scripts.postinstall).toBe('foothold consumer-install')
     expect(JSON.parse(readFileSync(join(repo, 'consumer-scopes.json'), 'utf8'))).toEqual({
       probePackages: [],
       scopes: {},

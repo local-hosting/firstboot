@@ -42,7 +42,7 @@ export function resolveAdoptConfig(configPath: string): ResolvedAdoptConfig {
 
   return {
     depth: config.depth ?? 2,
-    dependency: config.dependency ?? '^1.0.0',
+    dependency: config.dependency ?? '^0.0.1',
     parents,
   }
 }

@@ -39,7 +39,7 @@ describe('workspace doctor', () => {
   })
 
   it('reports ok when marker exists and missing when absent', () => {
-    const base = mkdtempSync(join(tmpdir(), 'firstboot-doctor-'))
+    const base = mkdtempSync(join(tmpdir(), 'foothold-doctor-'))
     const repo = join(base, 'app')
     const sibling = join(base, 'platform')
     mkdirSync(repo, { recursive: true })
@@ -62,7 +62,7 @@ describe('workspace doctor', () => {
   })
 
   it('merges workspace file over derived scopes and clones via injected runner', async () => {
-    const base = mkdtempSync(join(tmpdir(), 'firstboot-doctor-clone-'))
+    const base = mkdtempSync(join(tmpdir(), 'foothold-doctor-clone-'))
     const repo = join(base, 'app')
     mkdirSync(repo, { recursive: true })
     writeFileSync(
@@ -138,7 +138,7 @@ describe('workspace doctor', () => {
   })
 
   it('fails when required checkout is missing and clone is off', async () => {
-    const base = mkdtempSync(join(tmpdir(), 'firstboot-doctor-fail-'))
+    const base = mkdtempSync(join(tmpdir(), 'foothold-doctor-fail-'))
     const repo = join(base, 'app')
     mkdirSync(repo, { recursive: true })
     writeFileSync(

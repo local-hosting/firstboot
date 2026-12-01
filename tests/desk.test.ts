@@ -10,7 +10,7 @@ import {
 
 describe('desk (vcstool yaml)', () => {
   it('parses repositories map and syncs missing git paths via injected runner', () => {
-    const root = mkdtempSync(join(tmpdir(), 'firstboot-desk-'))
+    const root = mkdtempSync(join(tmpdir(), 'foothold-desk-'))
     const file = join(root, 'desk.repos.yaml')
     writeFileSync(
       file,
@@ -67,7 +67,7 @@ repositories:
   })
 
   it('desk check fails when clones are missing', () => {
-    const root = mkdtempSync(join(tmpdir(), 'firstboot-desk-check-'))
+    const root = mkdtempSync(join(tmpdir(), 'foothold-desk-check-'))
     const file = join(root, 'desk.repos.yaml')
     writeFileSync(
       file,
