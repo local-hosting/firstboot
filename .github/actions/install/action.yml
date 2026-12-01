@@ -22,7 +22,7 @@ inputs:
   foothold-version:
     description: npm foothold version for npx when dist/cli.js is absent
     required: false
-    default: '0.0.3'
+    default: '0.0.5'
 runs:
   using: composite
   steps:
@@ -38,6 +38,11 @@ runs:
       run: |
         set -euo pipefail
         export NODE_AUTH_TOKEN="${INPUT_TOKEN:-$GITHUB_TOKEN}"
+        # CI has no desk walk-up; use action-bundled scopes when none are configured.
+        if [[ -z "${FOOTHOLD_SCOPES_PATH:-}${CONSUMER_SCOPES_PATH:-}" ]]; then
+          export FOOTHOLD_SCOPES_PATH="${GITHUB_ACTION_PATH}/consumer-scopes.ci.json"
+          export CONSUMER_SCOPES_PATH="${FOOTHOLD_SCOPES_PATH}"
+        fi
         if [[ "${FOOTHOLD_REGISTRY_ONLY}" == "true" ]]; then
           export CONSUMER_REGISTRY_ONLY=1
         fi
