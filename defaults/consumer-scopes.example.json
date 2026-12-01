@@ -1,0 +1,19 @@
+{
+  "_doc": "Copy to consumer-scopes.json in your repo root.",
+  "registryOnlyEnv": ["CONSUMER_REGISTRY_ONLY", "GITHUB_ACTIONS"],
+  "probePackages": [],
+  "scopes": {
+    "@my-org": {
+      "registry": "https://npm.pkg.github.com",
+      "monorepos": [
+        {
+          "id": "platform-monorepo",
+          "rootEnv": "PLATFORM_MONOREPO_ROOT",
+          "defaultRoot": "../platform-monorepo",
+          "marker": "package.json",
+          "discoverPackages": true
+        }
+      ]
+    }
+  }
+}

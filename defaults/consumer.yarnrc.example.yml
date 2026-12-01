@@ -1,0 +1,7 @@
+# Copy to consumer.yarnrc.template.yml — add npmScopes entries per private scope.
+nodeLinker: node-modules
+# npmScopes:
+#   my-org:
+#     npmRegistryServer: "https://npm.pkg.github.com"
+#     npmAuthToken: "${NODE_AUTH_TOKEN}"
+#     npmAlwaysAuth: true
