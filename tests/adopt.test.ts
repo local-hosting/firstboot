@@ -49,6 +49,7 @@ describe('adopt config', () => {
     }
     expect(pkg.devDependencies['foothold']).toBe('^0.0.1')
     expect(pkg.scripts.postinstall).toBe('foothold consumer-install')
+    expect(pkg.scripts['deps:install']).toBe('foothold install')
     expect(JSON.parse(readFileSync(join(repo, 'consumer-scopes.json'), 'utf8'))).toEqual({
       probePackages: [],
       scopes: {},

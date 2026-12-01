@@ -4,6 +4,7 @@ import { createEphemeralRegistryAuth } from './auth/ephemeral.js'
 import { probeGitHubPackages } from './auth/probe.js'
 import { readGitHubPackagesToken } from './auth/token.js'
 import { runConsumerInstall } from './install/consumer-install.js'
+import { runFootholdInstall } from './install/foothold-install.js'
 import { writeConsumerRegistryFiles } from './npmrc/templates.js'
 import { FOOTHOLD_DEPENDENCY_DEFAULT } from './config/dependency-default.js'
 import {
@@ -53,6 +54,7 @@ async function main(): Promise<void> {
   foothold write [--literal] [--check] [--dry-run] [--cwd path] [--template npmrc]
   foothold probe [--cwd path]
   foothold consumer-install [--cwd path]
+  foothold install [--cwd path] [--dry-run] [--] [yarn-install-args...]
   foothold run [--literal-auth] [--cwd path] -- <command> [args...]
   foothold init [--cwd path] [--copy-examples]
   foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--staged] [--json]
@@ -126,6 +128,28 @@ async function main(): Promise<void> {
     }
     case 'consumer-install': {
       runConsumerInstall({ repoRoot: repoRoot() })
+      break
+    }
+    case 'install': {
+      const dash = argv.indexOf('--')
+      const yarnArgs =
+        dash === -1 ? ['install'] : ['install', ...argv.slice(dash + 1)]
+      const dryRun = flag('--dry-run')
+      const ensured = dryRun ? { ok: true as const } : applyEnsureToProcess()
+      if (!dryRun && !ensured.ok) {
+        console.error(`❌ ${ensured.message ?? 'GitHub Packages auth required'}`)
+        process.exit(1)
+      }
+      const result = runFootholdInstall({
+        repoRoot: repoRoot(),
+        yarnArgs,
+        dryRun,
+        ensureAuth: () => ensured,
+        skipEnsure: dryRun,
+      })
+      if (!dryRun && result.status !== 0) {
+        process.exit(result.status)
+      }
       break
     }
     case 'run': {

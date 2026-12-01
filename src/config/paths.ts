@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -52,15 +53,32 @@ function resolveRelative(repoRoot: string, rel: string): string {
   return join(repoRoot, rel)
 }
 
-/** Repo-owned manifest for sibling linking (no bundled org policy). */
+/** User / desk-level scopes (one file for many sibling repos). */
+export function userConsumerScopesCandidates(
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const home = env.HOME ?? env.USERPROFILE ?? homedir()
+  const xdg = env.XDG_CONFIG_HOME ?? join(home, '.config')
+  return [
+    join(xdg, 'foothold', 'consumer-scopes.json'),
+    join(home, '.foothold', 'consumer-scopes.json'),
+  ]
+}
+
+/**
+ * Resolve scopes: explicit → env → repo → user config.
+ * Org-folder sibling linking works without a scopes file; scopes are for
+ * registry auth, monorepos, and package overrides.
+ */
 export function resolveConsumerScopesPath(
   repoRoot: string,
   env: NodeJS.ProcessEnv = process.env,
   explicit?: string,
 ): string | null {
   if (explicit) return explicit
-  if (env.CONSUMER_SCOPES_PATH && existsSync(env.CONSUMER_SCOPES_PATH)) {
-    return env.CONSUMER_SCOPES_PATH
+  const fromEnv = env.FOOTHOLD_SCOPES_PATH ?? env.CONSUMER_SCOPES_PATH
+  if (fromEnv && existsSync(fromEnv)) {
+    return fromEnv
   }
 
   const pkg = readConsumerInstallConfig(repoRoot)
@@ -75,6 +93,7 @@ export function resolveConsumerScopesPath(
     join(repoRoot, 'consumer-scopes.json'),
     join(repoRoot, 'tooling/consumer-scopes.json'),
     join(repoRoot, 'config/consumer-scopes.json'),
+    ...userConsumerScopesCandidates(env),
   ]
   for (const path of candidates) {
     if (existsSync(path)) return path
