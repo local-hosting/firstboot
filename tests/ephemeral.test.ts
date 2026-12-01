@@ -19,7 +19,10 @@ describe('createEphemeralRegistryAuth', () => {
         },
       }),
     )
-    writeFileSync(join(root, '.yarnrc.yml'), 'nodeLinker: node-modules\n')
+    writeFileSync(
+      join(root, '.yarnrc.yml'),
+      'nodeLinker: node-modules\nyarnPath: .yarn/releases/yarn-4.14.1.cjs\n',
+    )
 
     const auth = createEphemeralRegistryAuth(root, 'test-token-value')
     expect(auth.dir.startsWith(tmpdir())).toBe(true)
@@ -27,7 +30,12 @@ describe('createEphemeralRegistryAuth', () => {
     expect(auth.env.YARN_RC_FILENAME).toBe(auth.yarnrcPath)
     expect(readFileSync(auth.npmrcPath, 'utf8')).toContain('test-token-value')
     expect(readFileSync(auth.npmrcPath, 'utf8')).not.toContain('${NODE_AUTH_TOKEN}')
-    expect(readFileSync(join(root, '.yarnrc.yml'), 'utf8')).toBe('nodeLinker: node-modules\n')
+    expect(readFileSync(join(root, '.yarnrc.yml'), 'utf8')).toContain(
+      'yarnPath: .yarn/releases/yarn-4.14.1.cjs',
+    )
+    const ephYarnrc = readFileSync(auth.yarnrcPath, 'utf8')
+    expect(ephYarnrc).toContain(join(root, '.yarn/releases/yarn-4.14.1.cjs'))
+    expect(ephYarnrc).not.toMatch(/^yarnPath: \.yarn\//m)
   })
 })
 
