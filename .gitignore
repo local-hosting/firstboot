@@ -1,0 +1,6 @@
+node_modules
+dist
+.yarn
+*.log
+# Brand / org adopt policy + scopes templates (keep local)
+brands/
