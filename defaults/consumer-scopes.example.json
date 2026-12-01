@@ -1,9 +1,12 @@
 {
-  "_doc": "Copy to consumer-scopes.json in your repo root.",
+  "_doc": "Copy to consumer-scopes.json in your repo root. Declaring a scope enables registry auth + org-folder sibling linking (../pkg). Use monorepos only for real packages/* trees — not an org folder of sibling git repos.",
   "registryOnlyEnv": ["CONSUMER_REGISTRY_ONLY", "GITHUB_ACTIONS"],
   "probePackages": [],
   "scopes": {
     "@my-org": {
+      "registry": "https://npm.pkg.github.com"
+    },
+    "@platform": {
       "registry": "https://npm.pkg.github.com",
       "monorepos": [
         {

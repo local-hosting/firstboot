@@ -6,7 +6,11 @@ import type {
   MonorepoConfig,
   PackageOverrideConfig,
 } from '../types/consumer-scopes.js'
-import { parseScopedPackageName, resolveRootFromEnv } from './paths.js'
+import {
+  parseScopedPackageName,
+  resolvePackageRootFromOrgLayout,
+  resolveRootFromEnv,
+} from './paths.js'
 
 const EMPTY_MANIFEST: ConsumerScopesManifest = { scopes: {} }
 
@@ -130,7 +134,8 @@ export function resolveSiblingInstallPath(
     if (path) return path
   }
 
-  return null
+  // Sibling git repos under an org folder (not a packages/* monorepo).
+  return resolvePackageRootFromOrgLayout(repoRoot, packageName)
 }
 
 export function isRegistryOnly(manifest: ConsumerScopesManifest, env: NodeJS.ProcessEnv): boolean {

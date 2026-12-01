@@ -10,7 +10,7 @@ export type AdoptConfig = {
   depth?: number
   /**
    * Semver or Yarn protocol for npm `foothold` (repo: westlane/foothold).
-   * Default `^0.0.1`. Use `portal:…` only for local co-dev.
+   * Default `>=0.0.1`. Use `portal:…` only for local co-dev.
    */
   dependency?: string
   parents: AdoptParentConfig[]

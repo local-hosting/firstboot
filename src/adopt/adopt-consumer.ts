@@ -12,6 +12,7 @@ import {
 const PACKAGE_NAME = 'foothold'
 const POSTINSTALL = 'foothold consumer-install'
 const ENSURE_SCRIPT = 'foothold ensure'
+const INSTALL_SCRIPT = 'foothold install'
 const SKIP_REPO_NAMES = new Set(['foothold', 'node_modules'])
 const RETIRED_DEP_NAMES = ['@westlane/dev-registry'] as const
 
@@ -94,6 +95,10 @@ function patchPackageJson(
   }
   if (pkg.scripts['registry:ensure'] !== ENSURE_SCRIPT) {
     pkg.scripts['registry:ensure'] = ENSURE_SCRIPT
+    changed = true
+  }
+  if (pkg.scripts['deps:install'] !== INSTALL_SCRIPT) {
+    pkg.scripts['deps:install'] = INSTALL_SCRIPT
     changed = true
   }
 

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 
 export function parseScopedPackageName(
@@ -13,7 +13,66 @@ export function consumerOrgFolderName(repoRoot: string): string {
   return basename(resolve(repoRoot, '..'))
 }
 
-/** Sibling checkout without portal metadata (org-folder layout). */
+/** Walk parents until a folder named like the npm scope (e.g. `my-org`). */
+export function findOrgFolder(
+  repoRoot: string,
+  scopeFolder: string,
+  maxDepth = 6,
+): string | null {
+  let dir = resolve(repoRoot)
+  for (let i = 0; i < maxDepth; i++) {
+    const parent = resolve(dir, '..')
+    if (basename(parent) === scopeFolder) return parent
+    if (parent === dir) break
+    dir = parent
+  }
+  return null
+}
+
+function packageJsonName(dir: string): string | null {
+  const pkgPath = join(dir, 'package.json')
+  if (!existsSync(pkgPath)) return null
+  try {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { name?: string }
+    return typeof pkg.name === 'string' ? pkg.name : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Prefer the checkout root when its name matches; else `packages/<shortName>`
+ * or any `packages/*` whose package.json name matches (workspace roots ≠ publish name).
+ */
+export function resolveNamedPackageInCheckout(
+  checkoutRoot: string,
+  packageName: string,
+): string | null {
+  if (packageJsonName(checkoutRoot) === packageName) return checkoutRoot
+
+  const parsed = parseScopedPackageName(packageName)
+  const packagesDir = join(checkoutRoot, 'packages')
+  if (!existsSync(packagesDir)) return null
+
+  if (parsed) {
+    const byShort = join(packagesDir, parsed.shortName)
+    if (packageJsonName(byShort) === packageName) return byShort
+  }
+
+  for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const abs = join(packagesDir, entry.name)
+    if (packageJsonName(abs) === packageName) return abs
+  }
+  return null
+}
+
+/**
+ * Sibling checkout without portal metadata (org-folder layout):
+ * - same org folder as consumer → `../shortName`
+ * - other org → `../../{scope}/shortName`
+ * Requires package.json `name` to match (skips workspace roots that only host packages/).
+ */
 export function resolvePackageRootFromOrgLayout(
   repoRoot: string,
   packageName: string,
@@ -23,22 +82,16 @@ export function resolvePackageRootFromOrgLayout(
 
   const scopeFolder = parsed.scope.slice(1)
   const { shortName } = parsed
-  const sameOrg = resolve(repoRoot, '..', shortName)
-  if (consumerOrgFolderName(repoRoot) === scopeFolder && existsSync(join(sameOrg, 'package.json'))) {
-    return sameOrg
+
+  const orgFolder = findOrgFolder(repoRoot, scopeFolder)
+  if (orgFolder) {
+    const hit = resolveNamedPackageInCheckout(join(orgFolder, shortName), packageName)
+    if (hit) return hit
   }
 
+  // Cross-org: ../../{scope}/{shortName} from a top-level sibling checkout
   const crossOrg = resolve(repoRoot, '../..', scopeFolder, shortName)
-  if (existsSync(join(crossOrg, 'package.json'))) {
-    return crossOrg
-  }
-
-  const nested = join(crossOrg, 'packages', shortName)
-  if (existsSync(join(nested, 'package.json'))) {
-    return nested
-  }
-
-  return null
+  return resolveNamedPackageInCheckout(crossOrg, packageName)
 }
 
 export function resolveRootFromEnv(env: NodeJS.ProcessEnv, key: string | undefined, defaultRel: string, repoRoot: string): string {
