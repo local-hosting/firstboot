@@ -30,6 +30,8 @@ describe('registry generate', () => {
     expect(yarnrc).toContain('nodeLinker: node-modules')
     expect(yarnrc).toContain('my-org:')
     expect(yarnrc).toContain('npmRegistryServer')
+    expect(yarnrc).toContain('npm.pkg.github.com')
+    expect(yarnrc).toMatch(/npmRegistries:[\s\S]*npmAuthToken/)
   })
 
   it('write emits .npmrc and .yarnrc.yml from consumer-scopes.json', () => {

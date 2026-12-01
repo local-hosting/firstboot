@@ -1,6 +1,6 @@
 {
   "name": "foothold",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
   "type": "module",
   "license": "MIT",
@@ -37,9 +37,10 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsup src/cli.ts src/index.ts src/vite/index.ts --format esm --dts --clean",
+    "build": "tsup",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:dist": "yarn build && git diff --exit-code -- dist",
     "prepublishOnly": "yarn typecheck && yarn test && yarn build"
   },
   "publishConfig": {

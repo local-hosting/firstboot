@@ -72,6 +72,24 @@ export function mergeYarnrcYaml(
   for (const [key, entry] of Object.entries(generated)) {
     npmScopes[key] = entry
   }
+
+  // Yarn lock `__archiveUrl` fetches the host URL directly — npmScopes alone are not enough.
+  const usesGithub = Object.values(generated).some((e) =>
+    e.npmRegistryServer.startsWith(GITHUB_PACKAGES),
+  )
+  if (usesGithub) {
+    if (!base.npmRegistries || typeof base.npmRegistries !== 'object') {
+      base.npmRegistries = {}
+    }
+    const registries = base.npmRegistries as Record<string, Record<string, unknown>>
+    if (!registries[GITHUB_PACKAGES]) {
+      registries[GITHUB_PACKAGES] = {
+        npmAuthToken: NPM_AUTH_TOKEN_PLACEHOLDER,
+        npmAlwaysAuth: true,
+      }
+    }
+  }
+
   return `${stringify(base)}`
 }
 
