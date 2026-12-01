@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { packageRootDir } from '../src/config/paths.js'
 import { findUnexpectedScopeSlugs } from './lib/placeholder-scopes.js'
 
-/** Product desk policy stays in gitignored brands/ or consumer desks, not published defaults/. */
+/** Product desk policy stays in ~/.config/foothold or consumer desks, not published defaults/. */
 
 describe('defaults hygiene', () => {
   it('shipped defaults use placeholder org names only', () => {

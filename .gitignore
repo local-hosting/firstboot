@@ -3,6 +3,6 @@ package-lock.json
 .yarn
 *.log
 .DS_Store
-# Brand / org adopt policy + scopes templates (keep local)
+# Safety net only — real brand config lives in ~/.config/foothold/ (not this repo)
 brands/
 # dist/ is committed so CI actions stay lockstep with uses: …@sha (no separate npx pin).

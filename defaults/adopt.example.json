@@ -1,5 +1,5 @@
 {
-  "_doc": "Copy to a local path (gitignored) e.g. brands/adopt.json. Point scopes at your org templates — not shipped in this package.",
+  "_doc": "Copy to ~/.config/foothold/adopt.json (or a desk path). Point scopes at your org templates — not shipped in this package.",
   "depth": 2,
   "dependency": ">=0.0.1",
   "parents": [
