@@ -4,6 +4,7 @@ import { createEphemeralRegistryAuth } from './auth/ephemeral.js'
 import { probeGitHubPackages } from './auth/probe.js'
 import { readGitHubPackagesToken } from './auth/token.js'
 import { runConsumerInstall } from './install/consumer-install.js'
+import { runPortalsApply, runPortalsRestore } from './install/ephemeral-portals.js'
 import { runFootholdInstall } from './install/foothold-install.js'
 import { writeConsumerRegistryFiles } from './npmrc/templates.js'
 import { FOOTHOLD_DEPENDENCY_DEFAULT } from './config/dependency-default.js'
@@ -22,7 +23,20 @@ import {
   packageRootDir,
   resolveOrgScanConfigPath,
 } from './config/paths.js'
+import { loadDependencyPolicyForRepo } from './deps/policy.js'
+import {
+  copyBootstrapScripts,
+  FOOTHOLD_BOOTSTRAP_INSTALL,
+  FOOTHOLD_BOOTSTRAP_POSTINSTALL,
+  ensureFootholdYarnPath,
+} from './bootstrap/copy.js'
 import { formatDepAlignReport, runDepsSync } from './deps/sync.js'
+import {
+  formatGraphCheckReport,
+  formatGraphSyncReport,
+  runGraphCheck,
+  runGraphSync,
+} from './graph/check.js'
 import { copyFileSync, mkdirSync } from 'node:fs'
 import { readFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -75,6 +89,8 @@ async function main(): Promise<void> {
   foothold desk sync [--cwd deskRoot] [--file desk.repos.yaml] [--update] [--dry-run] [--json]
   foothold desk check [--cwd deskRoot] [--file desk.repos.yaml] [--json]
   foothold deps sync [--cwd path] [--policy file] [--config org-scan.json] [--parent dir] [--depth n] [--workspaces] [--write] [--json]
+  foothold graph check [--cwd path] [--policy file] [--json]
+  foothold graph sync [--cwd path] [--policy file] [--config org-scan.json] [--parent dir] [--depth n] [--json]
   foothold config audit [--cwd path] [--config org-scan.json] [--parent dir] [--depth n] [--json]
 `)
     process.exit(0)
@@ -141,6 +157,19 @@ async function main(): Promise<void> {
     }
     case 'consumer-install': {
       runConsumerInstall({ repoRoot: repoRoot() })
+      break
+    }
+    case 'portals-apply': {
+      const result = runPortalsApply(repoRoot(), process.env, { quiet: flag('--quiet') })
+      if (!result.applied && result.reason === 'registry-only') {
+        process.exit(0)
+      }
+      process.exit(0)
+      break
+    }
+    case 'portals-restore': {
+      runPortalsRestore(repoRoot(), { quiet: flag('--quiet') })
+      process.exit(0)
       break
     }
     case 'install': {
@@ -361,15 +390,30 @@ async function main(): Promise<void> {
         scripts?: Record<string, string>
         devDependencies?: Record<string, string>
       }
+      try {
+        const bootstrapped = copyBootstrapScripts(root)
+        if (!flag('--quiet') && bootstrapped.length > 0) {
+          console.log(`✅ bootstrap: ${bootstrapped.join(', ')}`)
+        }
+      } catch (err) {
+        console.error(
+          `❌ bootstrap copy failed: ${err instanceof Error ? err.message : err}`,
+        )
+        process.exit(1)
+      }
       pkg.scripts ??= {}
-      if (!pkg.scripts.postinstall?.includes('foothold consumer-install')) {
+      pkg.scripts['install:deps'] = FOOTHOLD_BOOTSTRAP_INSTALL
+      ensureFootholdYarnPath(root)
+      if (pkg.scripts.postinstall !== FOOTHOLD_BOOTSTRAP_POSTINSTALL) {
         const withoutLegacy = pkg.scripts.postinstall
-          ?.replace(/\s*&&\s*consumer-install\b/g, '')
+          ?.replace(/\s*&&\s*foothold\s+consumer-install\b/g, '')
+          .replace(/^\s*foothold\s+consumer-install\s*$/, '')
+          .replace(/\s*&&\s*consumer-install\b/g, '')
           .replace(/^\s*consumer-install\s*$/, '')
           .trim()
         pkg.scripts.postinstall = withoutLegacy
-          ? `${withoutLegacy} && foothold consumer-install`
-          : 'foothold consumer-install'
+          ? `${withoutLegacy} && ${FOOTHOLD_BOOTSTRAP_POSTINSTALL}`
+          : FOOTHOLD_BOOTSTRAP_POSTINSTALL
       }
       pkg.devDependencies ??= {}
       delete pkg.devDependencies['@westlane/dev-registry']
@@ -496,6 +540,57 @@ async function main(): Promise<void> {
         console.error(`❌ ${err instanceof Error ? err.message : err}`)
         process.exit(1)
       }
+      break
+    }
+    case 'graph': {
+      const sub = argv[1]
+      const depthRaw = option('--depth')
+      const depth = depthRaw ? Number.parseInt(depthRaw, 10) : 1
+      const policyPath = option('--policy') ?? resolveDepsPolicyEnv()
+      if (sub === 'check') {
+        const report = runGraphCheck(repoRoot(), {
+          policyGraph: policyPath
+            ? loadDependencyPolicyForRepo(repoRoot(), process.env, resolve(repoRoot(), policyPath))
+                .manifest
+            : undefined,
+        })
+        if (flag('--json')) console.log(JSON.stringify(report, null, 2))
+        else {
+          const text = formatGraphCheckReport(report)
+          if (report.ok) console.log(text)
+          else console.error(text)
+        }
+        process.exit(report.ok ? 0 : 1)
+        break
+      }
+      if (sub === 'sync') {
+        const graphOptConfig = option('--config')
+        const graphScanPath = graphOptConfig
+          ? resolve(repoRoot(), graphOptConfig)
+          : resolveScanConfigEnv() ??
+            resolveOrgScanConfigPath(repoRoot(), process.env) ??
+            undefined
+        const report = runGraphSync({
+          cwd: repoRoot(),
+          policyPath,
+          scanConfigPath: graphScanPath,
+          parent: option('--parent'),
+          depth: Number.isFinite(depth) ? depth : 1,
+        })
+        if (flag('--json')) console.log(JSON.stringify(report, null, 2))
+        else {
+          const text = formatGraphSyncReport(report)
+          const failed = report.repos.some((r) => r.status === 'error')
+          if (failed) console.error(text)
+          else console.log(text)
+          process.exit(failed ? 1 : 0)
+        }
+        break
+      }
+      console.error(
+        'usage: foothold graph check|sync [--cwd path] [--policy file] [--config org-scan.json] [--parent dir] [--depth n] [--json]',
+      )
+      process.exit(1)
       break
     }
     default:

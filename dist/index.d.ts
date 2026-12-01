@@ -125,6 +125,68 @@ declare function resolveAdoptConfigEnv(env?: NodeJS.ProcessEnv): string | undefi
 declare function resolveScanConfigEnv(env?: NodeJS.ProcessEnv): string | undefined;
 declare function resolveDepsPolicyEnv(env?: NodeJS.ProcessEnv): string | undefined;
 
+/** Desk / repo policy for import-graph guardrails (complements semver `deps sync`). */
+type DependencyGraphPolicy = {
+    _doc?: string;
+    /**
+     * When true, `foothold doctor --prove` runs graph check unless prove.graph is false.
+     * Default false — opt in at desk or per consumer-workspace.
+     */
+    proveDefault?: boolean;
+    /** Default browser entry paths (repo `consumer-graph.json` merges/overrides). */
+    browserEntries?: string[];
+    /** Resolve scoped imports with package.json `browser` conditions (default true). */
+    preferBrowser?: boolean;
+    /** Portal sibling roots: package name → path relative to repo root. */
+    packageRoots?: Record<string, string>;
+    /** Relative path to knip config when `yarn knip` has no script args. */
+    knipConfig?: string;
+    /**
+     * package.json script names to run in order when present.
+     * Defaults to foothold `DEFAULT_GRAPH_SCRIPTS` when omitted.
+     */
+    scripts?: string[];
+    /**
+     * Run `yarn knip` or `yarn audit:redundancy` when declared. Default `if-present`.
+     */
+    knip?: boolean | 'if-present' | 'never';
+    /**
+     * Try `yarn run check:deps` / dependency-cruiser configs at these paths (relative to repo).
+     */
+    dependencyCruiserConfig?: string | string[];
+};
+type ConsumerGraphManifest = {
+    _doc?: string;
+    browserEntries?: string[];
+    preferBrowser?: boolean;
+    packageRoots?: Record<string, string>;
+    knipConfig?: string;
+    scripts?: string[];
+    knip?: boolean | 'if-present' | 'never';
+    dependencyCruiserConfig?: string | string[];
+};
+type GraphCheckStepStatus = 'ok' | 'skipped' | 'failed';
+type GraphCheckStep = {
+    step: string;
+    ok: boolean;
+    status: GraphCheckStepStatus;
+    detail?: string;
+};
+type GraphCheckReport = {
+    repoRoot: string;
+    optedIn: boolean;
+    steps: GraphCheckStep[];
+    ok: boolean;
+};
+type GraphSyncRepoReport = GraphCheckReport & {
+    status: 'ok' | 'skipped' | 'error';
+    reason?: string;
+};
+type GraphSyncReport = {
+    policyPath: string | null;
+    repos: GraphSyncRepoReport[];
+};
+
 /** Desk-level semver ranges shared across product repos (Yarn resolutions + direct deps). */
 declare const POLICY_BLOCKS: readonly ["dependencies", "devDependencies", "optionalDependencies", "resolutions", "overrides"];
 type PolicyBlock = (typeof POLICY_BLOCKS)[number];
@@ -142,6 +204,8 @@ type DependencyPolicyManifest = {
     overrides?: Record<string, string>;
     /** CI `scripts/consumer-npm-resolutions.json` pins (merged when that file exists). */
     consumerNpmResolutions?: Record<string, string>;
+    /** Import-graph guardrails — `foothold graph check` / doctor prove. */
+    graph?: DependencyGraphPolicy;
 };
 type DepAlignChange = {
     file: string;
@@ -199,6 +263,52 @@ type DepsSyncOptions = {
     write?: boolean;
 };
 declare function runDepsSync(options: DepsSyncOptions): DepAlignReport;
+
+type BrowserGraphViolation = {
+    file: string;
+    spec: string;
+    resolved?: string;
+    reason: string;
+};
+type BrowserGraphCheckOptions = {
+    /** Match Vite consumer graphs — default true. */
+    preferBrowser?: boolean;
+    /** Portal / sibling package roots keyed by package name (absolute paths). */
+    packageRoots?: Readonly<Record<string, string>>;
+};
+declare function checkBrowserSourceGraph(entryPaths: string[], options?: BrowserGraphCheckOptions): BrowserGraphViolation[];
+declare function formatBrowserGraphViolations(violations: BrowserGraphViolation[]): string;
+
+declare const DEFAULT_GRAPH_SCRIPTS: readonly ["check:graph", "check:deps", "check:browser-graph", "deps:layers"];
+declare function resolveConsumerGraphPath(repoRoot: string): string | null;
+declare function loadConsumerGraphManifest(path: string): ConsumerGraphManifest;
+type ResolvedGraphConfig = {
+    optedIn: boolean;
+    browserEntries: string[];
+    preferBrowser: boolean;
+    packageRoots: Record<string, string>;
+    knipConfig: string | null;
+    scripts: string[];
+    knip: boolean | 'if-present' | 'never';
+    dependencyCruiserConfig: string[];
+};
+declare function resolveGraphConfigForRepo(repoRoot: string, deskPolicy: DependencyPolicyManifest | null, explicitRepoGraph?: ConsumerGraphManifest | null): ResolvedGraphConfig;
+
+type RunCommand$1 = (command: string, args: string[], options: {
+    cwd: string;
+    env: NodeJS.ProcessEnv;
+}) => SpawnSyncReturns<string>;
+type GraphCheckOptions = {
+    policyGraph?: DependencyPolicyManifest | null;
+    repoGraph?: ConsumerGraphManifest | null;
+    run?: RunCommand$1;
+    env?: NodeJS.ProcessEnv;
+};
+declare function runGraphCheck(repoRoot: string, options?: GraphCheckOptions): GraphCheckReport;
+declare function formatGraphCheckReport(report: GraphCheckReport): string;
+type GraphSyncOptions = DepsSyncOptions;
+declare function runGraphSync(options: GraphSyncOptions): GraphSyncReport;
+declare function formatGraphSyncReport(report: GraphSyncReport): string;
 
 declare function parseScopedPackageName(packageName: string): {
     scope: string;
@@ -454,6 +564,8 @@ type WorkspaceProveConfig = {
     ensure?: boolean;
     writeCheck?: boolean;
     probe?: boolean;
+    /** Run `foothold graph check` after probe (or desk policy graph.proveDefault). Default false. */
+    graph?: boolean;
     /** Run `yarn install` (or npm) before scripts. Default false. */
     install?: boolean;
     /** package.json script names to run after checks. */
@@ -615,4 +727,4 @@ declare function checkRuntime(config: WorkspaceRuntimeConfig, probe: RuntimeProb
  */
 declare function satisfiesVersion(actualRaw: string, rangeRaw: string): boolean;
 
-export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type BrandScanManifest, type CheckoutReport, type ConfigAuditReport, type ConfigShadowReport, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type LeakFinding, type LeakRuleId, type LeakScanSummary, type MonorepoConfig, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProveStepResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignConsumerNpmResolutionsFile, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadBrandScanForRepo, loadBrandScanManifest, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeYarnrcYaml, normalizeToken, npmrcTemplateHash, orgNamedDependencyPolicyCandidates, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveBrandScanPath, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };
+export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type BrandScanManifest, type BrowserGraphCheckOptions, type BrowserGraphViolation, type CheckoutReport, type ConfigAuditReport, type ConfigShadowReport, type ConsumerGraphManifest, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, DEFAULT_GRAPH_SCRIPTS, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyGraphPolicy, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type GraphCheckOptions, type GraphCheckReport, type GraphCheckStep, type GraphSyncReport, type LeakFinding, type LeakRuleId, type LeakScanSummary, type MonorepoConfig, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProveStepResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignConsumerNpmResolutionsFile, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkBrowserSourceGraph, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatBrowserGraphViolations, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatGraphCheckReport, formatGraphSyncReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadBrandScanForRepo, loadBrandScanManifest, loadConsumerGraphManifest, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeYarnrcYaml, normalizeToken, npmrcTemplateHash, orgNamedDependencyPolicyCandidates, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveBrandScanPath, resolveConsumerGraphPath, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveGraphConfigForRepo, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, runGraphCheck, runGraphSync, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };

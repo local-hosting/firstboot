@@ -1,3 +1,5 @@
+import type { DependencyGraphPolicy } from './graph-policy.js'
+
 /** Desk-level semver ranges shared across product repos (Yarn resolutions + direct deps). */
 
 export const POLICY_BLOCKS = [
@@ -24,6 +26,8 @@ export type DependencyPolicyManifest = {
   overrides?: Record<string, string>
   /** CI `scripts/consumer-npm-resolutions.json` pins (merged when that file exists). */
   consumerNpmResolutions?: Record<string, string>
+  /** Import-graph guardrails — `foothold graph check` / doctor prove. */
+  graph?: DependencyGraphPolicy
 }
 
 export type DepAlignChange = {

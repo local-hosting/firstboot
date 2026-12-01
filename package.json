@@ -1,6 +1,6 @@
 {
   "name": "foothold",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
   "type": "module",
   "license": "MIT",
@@ -9,9 +9,7 @@
     "type": "git",
     "url": "git+https://github.com/westlane/foothold.git"
   },
-  "bin": {
-    "foothold": "./dist/cli.js"
-  },
+  "bin": "./dist/cli.js",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -29,11 +27,16 @@
     "./defaults/dependency-policy.example.json": "./defaults/dependency-policy.example.json",
     "./defaults/brand-scan.example.json": "./defaults/brand-scan.example.json",
     "./defaults/consumer-workspace.example.json": "./defaults/consumer-workspace.example.json",
+    "./defaults/consumer-graph.example.json": "./defaults/consumer-graph.example.json",
+    "./defaults/knip.consumer.example.json": "./defaults/knip.consumer.example.json",
+    "./bootstrap/run.mjs": "./bootstrap/run.mjs",
+    "./bootstrap/resolve-cli.mjs": "./bootstrap/resolve-cli.mjs",
     "./defaults/desk.repos.example.yaml": "./defaults/desk.repos.example.yaml",
     "./defaults/consumer.npmrc.template": "./defaults/consumer.npmrc.template"
   },
   "files": [
     "dist",
+    "bootstrap",
     "defaults",
     "README.md",
     "LICENSE"
@@ -50,10 +53,11 @@
     "registry": "https://registry.npmjs.org/"
   },
   "dependencies": {
+    "@westlane/vite-resolver": "^0.1.9",
     "yaml": "^2.9.0"
   },
   "peerDependencies": {
-    "@westlane/vite-resolver": ">=0.1.6",
+    "@westlane/vite-resolver": ">=0.1.9",
     "vite": ">=5.0.0"
   },
   "peerDependenciesMeta": {
@@ -66,7 +70,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
-    "@westlane/vite-resolver": "^0.1.6",
     "tsup": "^8.5.0",
     "typescript": "^5.9.3",
     "vite": "^7.0.0",
@@ -76,6 +79,7 @@
     "object-assign": "npm:@socketregistry/object-assign@^1"
   },
   "resolutions": {
+    "@westlane/vite-resolver": "portal:../vite-resolver",
     "object-assign": "npm:@socketregistry/object-assign@^1"
   }
 }

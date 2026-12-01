@@ -1,5 +1,11 @@
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
+import {
+  copyBootstrapScripts,
+  ensureFootholdYarnPath,
+  FOOTHOLD_BOOTSTRAP_INSTALL,
+  FOOTHOLD_BOOTSTRAP_POSTINSTALL,
+} from '../bootstrap/copy.js'
 import { packageRootDir } from '../config/paths.js'
 import { discoverGitRepos } from '../scan/leaks.js'
 import {
@@ -10,8 +16,11 @@ import {
 } from './config.js'
 
 const PACKAGE_NAME = 'foothold'
-const POSTINSTALL = 'foothold consumer-install'
 const RETIRED_SCRIPT_NAMES = ['registry:ensure', 'deps:install'] as const
+const RETIRED_INSTALL_SCRIPTS: Record<string, string | undefined> = {
+  postinstall: 'foothold consumer-install',
+  'install:deps': 'node ./node_modules/foothold/dist/cli.js install',
+}
 const SKIP_REPO_NAMES = new Set(['foothold', 'node_modules'])
 const RETIRED_DEP_NAMES = ['@westlane/dev-registry'] as const
 
@@ -87,15 +96,25 @@ function patchPackageJson(
   }
 
   pkg.scripts ??= {}
-  if (!pkg.scripts.postinstall?.includes(POSTINSTALL)) {
+  if (pkg.scripts.postinstall !== FOOTHOLD_BOOTSTRAP_POSTINSTALL) {
     const withoutLegacy = stripLegacyConsumerInstall(pkg.scripts.postinstall)
     pkg.scripts.postinstall = withoutLegacy
-      ? `${withoutLegacy} && ${POSTINSTALL}`
-      : POSTINSTALL
+      ? `${withoutLegacy} && ${FOOTHOLD_BOOTSTRAP_POSTINSTALL}`
+      : FOOTHOLD_BOOTSTRAP_POSTINSTALL
+    changed = true
+  }
+  if (pkg.scripts['install:deps'] !== FOOTHOLD_BOOTSTRAP_INSTALL) {
+    pkg.scripts['install:deps'] = FOOTHOLD_BOOTSTRAP_INSTALL
     changed = true
   }
   for (const name of RETIRED_SCRIPT_NAMES) {
     if (pkg.scripts[name] !== undefined) {
+      delete pkg.scripts[name]
+      changed = true
+    }
+  }
+  for (const [name, legacy] of Object.entries(RETIRED_INSTALL_SCRIPTS)) {
+    if (legacy && pkg.scripts[name] === legacy) {
       delete pkg.scripts[name]
       changed = true
     }
@@ -116,6 +135,9 @@ function patchPackageJson(
 
   if (!dryRun) {
     writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
+    const repoDir = dirname(pkgPath)
+    copyBootstrapScripts(repoDir)
+    ensureFootholdYarnPath(repoDir)
   }
   return { changed: true }
 }

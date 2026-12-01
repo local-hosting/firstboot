@@ -20,7 +20,8 @@
     "ensure": true,
     "writeCheck": true,
     "probe": true,
+    "graph": true,
     "install": false,
-    "scripts": ["typecheck"]
+    "scripts": ["check:graph", "typecheck"]
   }
 }

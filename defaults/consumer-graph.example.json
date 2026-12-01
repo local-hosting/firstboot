@@ -1,0 +1,11 @@
+{
+  "_doc": "Per-repo graph guardrails. Copy to consumer-graph.json (or .github/foothold/consumer-graph.json). Run: foothold graph check",
+  "browserEntries": ["src/main.browser.ts", "app/src/main.ts"],
+  "preferBrowser": true,
+  "packageRoots": {
+    "@my-org/ui": "../ui"
+  },
+  "knipConfig": "config/knip.json",
+  "scripts": ["check:deps"],
+  "knip": "if-present"
+}

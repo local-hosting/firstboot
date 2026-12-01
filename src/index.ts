@@ -52,6 +52,32 @@ export {
 } from './deps/policy.js'
 export { alignConsumerNpmResolutionsFile } from './deps/consumer-npm-resolutions.js'
 export { runDepsSync, type DepsSyncOptions } from './deps/sync.js'
+export {
+  checkBrowserSourceGraph,
+  formatBrowserGraphViolations,
+  type BrowserGraphCheckOptions,
+  type BrowserGraphViolation,
+} from './graph/browser-source-graph.js'
+export {
+  DEFAULT_GRAPH_SCRIPTS,
+  loadConsumerGraphManifest,
+  resolveConsumerGraphPath,
+  resolveGraphConfigForRepo,
+} from './graph/discover.js'
+export {
+  formatGraphCheckReport,
+  formatGraphSyncReport,
+  runGraphCheck,
+  runGraphSync,
+  type GraphCheckOptions,
+} from './graph/check.js'
+export type {
+  ConsumerGraphManifest,
+  DependencyGraphPolicy,
+  GraphCheckReport,
+  GraphCheckStep,
+  GraphSyncReport,
+} from './types/graph-policy.js'
 export type {
   DepAlignChange,
   DepAlignReport,

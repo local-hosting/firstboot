@@ -844,15 +844,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@westlane/vite-resolver@npm:^0.1.6":
-  version: 0.1.6
-  resolution: "@westlane/vite-resolver@npm:0.1.6::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40westlane%2Fvite-resolver%2F0.1.6%2F77efef295615281e75969960bd001f558e9121a7"
+"@westlane/vite-resolver@portal:../vite-resolver::locator=foothold%40workspace%3A.":
+  version: 0.0.0-use.local
+  resolution: "@westlane/vite-resolver@portal:../vite-resolver::locator=foothold%40workspace%3A."
   peerDependencies:
     esbuild: ">=0.19.0"
     vite: ">=5.0.0"
-  checksum: 10c0/b97c627008c6ef44c8e1fc3619edef0e623ab445a6a40076297a618dc2801cd6a70ea98bc0016db8f5fdba6ae109819afa644e3580bb6dcac857b51fb106acc3
+  peerDependenciesMeta:
+    esbuild:
+      optional: true
   languageName: node
-  linkType: hard
+  linkType: soft
 
 "abbrev@npm:^5.0.0":
   version: 5.0.0
@@ -1215,14 +1217,14 @@ __metadata:
   resolution: "foothold@workspace:."
   dependencies:
     "@types/node": "npm:^22.15.0"
-    "@westlane/vite-resolver": "npm:^0.1.6"
+    "@westlane/vite-resolver": "npm:^0.1.9"
     tsup: "npm:^8.5.0"
     typescript: "npm:^5.9.3"
     vite: "npm:^7.0.0"
     vitest: "npm:^4.0.0"
     yaml: "npm:^2.9.0"
   peerDependencies:
-    "@westlane/vite-resolver": ">=0.1.6"
+    "@westlane/vite-resolver": ">=0.1.9"
     vite: ">=5.0.0"
   peerDependenciesMeta:
     "@westlane/vite-resolver":

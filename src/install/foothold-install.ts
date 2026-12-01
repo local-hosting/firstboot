@@ -8,10 +8,20 @@ import {
   listDeclaredScopedDeps,
   loadConsumerScopesForRepo,
   resolveSiblingInstallPath,
+  scopeSkipsSiblingInstall,
 } from '../discovery/manifest.js'
-import { resolvePackageRootFromOrgLayout } from '../discovery/paths.js'
+import {
+  parseScopedPackageName,
+  resolvePackageRootFromOrgLayout,
+} from '../discovery/paths.js'
 import type { ConsumerScopesManifest } from '../types/consumer-scopes.js'
 import { runConsumerInstall } from './consumer-install.js'
+import {
+  planAllSiblingPortals,
+  runPortalsApply,
+  runPortalsRestore,
+} from './ephemeral-portals.js'
+import { runYarnCli } from './yarn-cli.js'
 
 const DEP_BLOCKS = ['dependencies', 'devDependencies', 'optionalDependencies', 'resolutions'] as const
 
@@ -61,6 +71,14 @@ export function resolveSiblingForInstall(
   if (manifest) {
     const viaManifest = resolveSiblingInstallPath(repoRoot, packageName, manifest, env)
     if (viaManifest) return viaManifest
+
+    const parsed = parseScopedPackageName(packageName)
+    if (parsed) {
+      const scopeCfg = manifest.scopes[parsed.scope]
+      if (scopeCfg && scopeSkipsSiblingInstall(scopeCfg)) {
+        return null
+      }
+    }
   }
 
   return resolvePackageRootFromOrgLayout(repoRoot, packageName)
@@ -91,12 +109,12 @@ export function planSiblingPortals(
     for (const [packageName, previousSpec] of Object.entries(deps)) {
       if (!packageName.startsWith('@')) continue
       if (isAlreadyLocalSpec(previousSpec)) continue
-      if (seen.has(`${block}:${packageName}`)) continue
+      if (seen.has(packageName)) continue
 
       const absolutePath = resolveSiblingForInstall(repoRoot, packageName, manifest, env)
       if (!absolutePath) continue
 
-      seen.add(`${block}:${packageName}`)
+      seen.add(packageName)
       plans.push({
         packageName,
         absolutePath,
@@ -122,9 +140,12 @@ export function applySiblingPortals(pkg: PkgJson, plans: SiblingPortalPlan[]): P
   }
 
   for (const plan of plans) {
-    const block = next[plan.block] ?? {}
-    block[plan.packageName] = plan.portalSpec
-    next[plan.block] = block
+    for (const block of DEP_BLOCKS) {
+      const deps = next[block]
+      if (!deps || !(plan.packageName in deps)) continue
+      if (isAlreadyLocalSpec(deps[plan.packageName]!)) continue
+      deps[plan.packageName] = plan.portalSpec
+    }
   }
   return next
 }
@@ -148,8 +169,7 @@ export type FootholdInstallResult = {
 }
 
 function defaultRunYarn(args: string[], cwd: string, env: NodeJS.ProcessEnv): number {
-  const r = spawnSync('yarn', args, { cwd, env, stdio: 'inherit', shell: false })
-  return r.status ?? 1
+  return runYarnCli(args, cwd, env).status ?? 1
 }
 
 /**
@@ -172,12 +192,9 @@ export function runFootholdInstall(
     throw new Error(`foothold install: no package.json in ${repoRoot}`)
   }
 
-  const originalText = readFileSync(pkgPath, 'utf8')
-  const pkg = JSON.parse(originalText) as PkgJson
-  const manifest = loadConsumerScopesForRepo(repoRoot, env)
-  const plans = planSiblingPortals(repoRoot, pkg, { manifest, env })
-
   if (options.dryRun) {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as PkgJson
+    const plans = planAllSiblingPortals(repoRoot, pkg, env)
     for (const plan of plans) {
       log(`foothold install: would portal ${plan.packageName} → ${plan.portalSpec}`)
     }
@@ -185,19 +202,20 @@ export function runFootholdInstall(
     return { status: 0, plans, restored: false }
   }
 
-  let restored = false
-  const restore = () => {
-    if (restored) return
-    writeFileSync(pkgPath, originalText, 'utf8')
-    restored = true
-  }
-
-  if (plans.length > 0) {
-    const patched = applySiblingPortals(pkg, plans)
-    writeFileSync(pkgPath, `${JSON.stringify(patched, null, 2)}\n`, 'utf8')
+  const applied = runPortalsApply(repoRoot, env, {
+    quiet: process.env.FOOTHOLD_PORTALS_VERBOSE !== '1',
+  })
+  const plans = applied.plans
+  if (process.env.FOOTHOLD_PORTALS_VERBOSE === '1') {
     for (const plan of plans) {
       log(`foothold install: ${plan.packageName} ${plan.previousSpec} → ${plan.portalSpec}`)
     }
+  } else if (plans.length > 0) {
+    log(`foothold install: ${plans.length} sibling portal(s)`)
+  }
+
+  const restore = () => {
+    runPortalsRestore(repoRoot, { quiet: options.quiet })
   }
 
   try {
@@ -209,15 +227,14 @@ export function runFootholdInstall(
       if (!ensured.ok) {
         restore()
         console.error(`❌ ${ensured.message ?? 'auth failed'}`)
-        return { status: 1, plans, restored }
+        return { status: 1, plans, restored: false }
       }
       const token = (ensured.token ?? env.NODE_AUTH_TOKEN ?? '').trim()
       if (!token) {
         restore()
         console.error('❌ GitHub Packages token missing after ensure')
-        return { status: 1, plans, restored }
+        return { status: 1, plans, restored: false }
       }
-      // Always ephemeral — absolute yarnPath under temp YARN_RC_FILENAME; no repo mutation.
       Object.assign(yarnEnv, createEphemeralRegistryAuth(repoRoot, token).env)
     }
 
@@ -226,7 +243,6 @@ export function runFootholdInstall(
     const status = runYarn(yarnArgs, repoRoot, yarnEnv)
     restore()
 
-    // Symlink any scoped deps that resolved from registry while a sibling exists.
     runConsumerInstall({ repoRoot, env, quiet: options.quiet })
 
     return { status, plans, restored: true }
