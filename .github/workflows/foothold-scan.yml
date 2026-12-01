@@ -1,0 +1,22 @@
+# Dogfood scan against this repo (build local CLI first).
+name: foothold-scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn build
+      - uses: ./.github/actions/scan

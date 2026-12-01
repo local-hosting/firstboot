@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
+import { createEphemeralRegistryAuth } from '../auth/ephemeral.js'
+import { ensureGitHubPackagesAuth } from '../auth/ensure.js'
 import {
   isRegistryOnly,
   listDeclaredScopedDeps,
@@ -135,7 +137,7 @@ export type FootholdInstallOptions = {
   quiet?: boolean
   /** Skip auth ensure (tests). */
   skipEnsure?: boolean
-  ensureAuth?: () => { ok: boolean; message?: string }
+  ensureAuth?: () => { ok: boolean; token?: string | null; message?: string }
   runYarn?: (args: string[], cwd: string, env: NodeJS.ProcessEnv) => number
 }
 
@@ -199,18 +201,29 @@ export function runFootholdInstall(
   }
 
   try {
-    if (!options.skipEnsure && options.ensureAuth) {
-      const ensured = options.ensureAuth()
+    let yarnEnv: NodeJS.ProcessEnv = { ...env }
+    if (!options.skipEnsure) {
+      const ensured = options.ensureAuth
+        ? options.ensureAuth()
+        : ensureGitHubPackagesAuth(env)
       if (!ensured.ok) {
         restore()
         console.error(`❌ ${ensured.message ?? 'auth failed'}`)
         return { status: 1, plans, restored }
       }
+      const token = (ensured.token ?? env.NODE_AUTH_TOKEN ?? '').trim()
+      if (!token) {
+        restore()
+        console.error('❌ GitHub Packages token missing after ensure')
+        return { status: 1, plans, restored }
+      }
+      // Always ephemeral — absolute yarnPath under temp YARN_RC_FILENAME; no repo mutation.
+      Object.assign(yarnEnv, createEphemeralRegistryAuth(repoRoot, token).env)
     }
 
     const yarnArgs = options.yarnArgs?.length ? options.yarnArgs : ['install']
     const runYarn = options.runYarn ?? defaultRunYarn
-    const status = runYarn(yarnArgs, repoRoot, env)
+    const status = runYarn(yarnArgs, repoRoot, yarnEnv)
     restore()
 
     // Symlink any scoped deps that resolved from registry while a sibling exists.

@@ -11,8 +11,7 @@ import {
 
 const PACKAGE_NAME = 'foothold'
 const POSTINSTALL = 'foothold consumer-install'
-const ENSURE_SCRIPT = 'foothold ensure'
-const INSTALL_SCRIPT = 'foothold install'
+const RETIRED_SCRIPT_NAMES = ['registry:ensure', 'deps:install'] as const
 const SKIP_REPO_NAMES = new Set(['foothold', 'node_modules'])
 const RETIRED_DEP_NAMES = ['@westlane/dev-registry'] as const
 
@@ -37,6 +36,8 @@ export type AdoptOptions = {
   dependency: string
   parents: ResolvedAdoptParent[]
   dryRun?: boolean
+  /** Opt-in: copy parent scopes into the repo as `consumer-scopes.json`. */
+  copyScopes?: boolean
   forceScopes?: boolean
   /** When set with `portal:` dependency, resolve relative portal from this checkout. */
   portalRoot?: string
@@ -57,7 +58,6 @@ function resolveDependency(
 function patchPackageJson(
   pkgPath: string,
   dependency: string,
-  manifestPath: string | undefined,
   dryRun: boolean,
 ): { changed: boolean; reason?: string } {
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
@@ -65,6 +65,7 @@ function patchPackageJson(
     scripts?: Record<string, string>
     devDependencies?: Record<string, string>
     consumerInstall?: { manifest?: string }
+    devRegistry?: unknown
   }
 
   const repoName = basename(resolve(pkgPath, '..'))
@@ -93,19 +94,19 @@ function patchPackageJson(
       : POSTINSTALL
     changed = true
   }
-  if (pkg.scripts['registry:ensure'] !== ENSURE_SCRIPT) {
-    pkg.scripts['registry:ensure'] = ENSURE_SCRIPT
-    changed = true
-  }
-  if (pkg.scripts['deps:install'] !== INSTALL_SCRIPT) {
-    pkg.scripts['deps:install'] = INSTALL_SCRIPT
-    changed = true
+  for (const name of RETIRED_SCRIPT_NAMES) {
+    if (pkg.scripts[name] !== undefined) {
+      delete pkg.scripts[name]
+      changed = true
+    }
   }
 
-  pkg.consumerInstall ??= {}
-  const manifest = manifestPath ?? 'consumer-scopes.json'
-  if (pkg.consumerInstall.manifest !== manifest) {
-    pkg.consumerInstall.manifest = manifest
+  if (pkg.consumerInstall) {
+    delete pkg.consumerInstall
+    changed = true
+  }
+  if (pkg.devRegistry !== undefined) {
+    delete pkg.devRegistry
     changed = true
   }
 
@@ -140,13 +141,9 @@ export function adoptConsumerRepo(
   }
 
   const scopesDest = join(root, 'consumer-scopes.json')
+  const copyScopes = options.copyScopes === true || options.forceScopes === true
 
-  const toolingScopes = join(root, 'tooling/consumer-scopes.json')
-  const manifestPath = existsSync(toolingScopes)
-    ? 'tooling/consumer-scopes.json'
-    : undefined
-
-  if (!manifestPath && (!existsSync(scopesDest) || options.forceScopes)) {
+  if (copyScopes && (!existsSync(scopesDest) || options.forceScopes)) {
     let scopesSrc: string | undefined
     try {
       scopesSrc = assertScopesFile(parent.scopesPath)
@@ -173,7 +170,6 @@ export function adoptConsumerRepo(
   const { changed, reason } = patchPackageJson(
     pkgPath,
     dependency,
-    manifestPath,
     options.dryRun ?? false,
   )
   if (!changed) {

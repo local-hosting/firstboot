@@ -1,0 +1,51 @@
+# Composite — fail CI when git-tracked files contain literal registry tokens / PATs.
+name: foothold scan
+description: Run foothold scan; exit non-zero when literal registry tokens or PATs are found
+inputs:
+  working-directory:
+    description: Repo root to scan (default checkout root)
+    required: false
+    default: '.'
+  config:
+    description: Optional path to org-scan.json (multi-root). Empty = scan working-directory only.
+    required: false
+    default: ''
+  parent:
+    description: Optional parent folder; scan every git repo under it (ignored when config is set)
+    required: false
+    default: ''
+  depth:
+    description: Depth for --parent discovery (default 1)
+    required: false
+    default: '1'
+  foothold-version:
+    description: npm foothold version for npx when dist/cli.js is absent
+    required: false
+    default: '0.0.5'
+runs:
+  using: composite
+  steps:
+    - name: foothold scan
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        FOOTHOLD_SCAN_CONFIG: ${{ inputs.config }}
+        FOOTHOLD_SCAN_PARENT: ${{ inputs.parent }}
+        FOOTHOLD_SCAN_DEPTH: ${{ inputs.depth }}
+        FOOTHOLD_NPM_VERSION: ${{ inputs.foothold-version }}
+      run: |
+        set -euo pipefail
+        args=(scan)
+        if [[ -n "${FOOTHOLD_SCAN_CONFIG}" ]]; then
+          args+=(--config "${FOOTHOLD_SCAN_CONFIG}")
+        elif [[ -n "${FOOTHOLD_SCAN_PARENT}" ]]; then
+          args+=(--parent "${FOOTHOLD_SCAN_PARENT}" --depth "${FOOTHOLD_SCAN_DEPTH}")
+        fi
+        run_foothold() {
+          if [[ -f dist/cli.js ]]; then
+            node dist/cli.js "$@"
+          else
+            npx --yes --package="foothold@${FOOTHOLD_NPM_VERSION}" -- foothold "$@"
+          fi
+        }
+        run_foothold "${args[@]}"

@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
+import { parse, stringify } from 'yaml'
 import { applyLiteralToken } from '../registry/generate.js'
 import { resolveRegistryBodies } from '../npmrc/templates.js'
 
@@ -9,6 +10,21 @@ export type EphemeralRegistryAuth = {
   npmrcPath: string
   yarnrcPath: string
   env: Record<string, string>
+}
+
+/**
+ * YARN_RC_FILENAME points at a temp file — Yarn resolves yarnPath relative to that
+ * file's directory, so rewrite relative yarnPath to an absolute path under the repo.
+ */
+export function absolutizeYarnPathInYarnrc(yarnrcBody: string, repoRoot: string): string {
+  const doc = parse(yarnrcBody) as Record<string, unknown> | null
+  if (!doc || typeof doc !== 'object') return yarnrcBody
+  const yarnPath = doc.yarnPath
+  if (typeof yarnPath !== 'string' || yarnPath.length === 0 || isAbsolute(yarnPath)) {
+    return yarnrcBody
+  }
+  doc.yarnPath = resolve(repoRoot, yarnPath)
+  return stringify(doc)
 }
 
 /**
@@ -21,7 +37,7 @@ export function createEphemeralRegistryAuth(
 ): EphemeralRegistryAuth {
   const { npmrc: npmrcBody, yarnrc: yarnrcBody } = resolveRegistryBodies(repoRoot)
   const npmrc = applyLiteralToken(npmrcBody, token)
-  const yarnrc = applyLiteralToken(yarnrcBody, token)
+  const yarnrc = absolutizeYarnPathInYarnrc(applyLiteralToken(yarnrcBody, token), repoRoot)
 
   const dir = mkdtempSync(join(tmpdir(), 'foothold-auth-'))
   const npmrcPath = join(dir, '.npmrc')

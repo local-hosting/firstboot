@@ -1,0 +1,19 @@
+{
+  "_doc": "Fallback scopes for CI when no desk/user scopes file is present. Prefer desk .github/foothold/consumer-scopes.json locally.",
+  "registryOnlyEnv": ["CONSUMER_REGISTRY_ONLY"],
+  "probePackages": [],
+  "scopes": {
+    "@local-hosting": {
+      "registry": "https://npm.pkg.github.com"
+    },
+    "@twinfile": {
+      "registry": "https://npm.pkg.github.com"
+    },
+    "@westlane": {
+      "registry": "https://npm.pkg.github.com"
+    },
+    "@accord-labs": {
+      "registry": "https://npm.pkg.github.com"
+    }
+  }
+}

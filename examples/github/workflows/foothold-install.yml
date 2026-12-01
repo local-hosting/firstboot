@@ -1,0 +1,22 @@
+# Example CI install — registry packages via foothold (no sibling PAT).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: corepack enable
+      - uses: westlane/foothold/.github/actions/install@main
+      - run: yarn ci

@@ -1,6 +1,6 @@
 {
-  "_doc": "Copy to consumer-scopes.json in your repo root. Declaring a scope enables registry auth + org-folder sibling linking (../pkg). Use monorepos only for real packages/* trees — not an org folder of sibling git repos.",
-  "registryOnlyEnv": ["CONSUMER_REGISTRY_ONLY", "GITHUB_ACTIONS"],
+  "_doc": "Desk-level scopes (prefer above repos). Declaring a scope enables registry auth + org-folder linking when a checkout is present.",
+  "registryOnlyEnv": ["CONSUMER_REGISTRY_ONLY"],
   "probePackages": [],
   "scopes": {
     "@my-org": {
