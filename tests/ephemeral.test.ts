@@ -15,7 +15,7 @@ describe('createEphemeralRegistryAuth', () => {
       join(root, 'consumer-scopes.json'),
       JSON.stringify({
         scopes: {
-          '@platform': { registry: 'https://npm.pkg.github.com' },
+          '@my-org': { registry: 'https://npm.pkg.github.com' },
         },
       }),
     )

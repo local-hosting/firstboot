@@ -195,7 +195,7 @@ declare function parseScopedPackageName(packageName: string): {
     shortName: string;
 } | null;
 declare function consumerOrgFolderName(repoRoot: string): string;
-/** Walk parents until a folder named like the npm scope (e.g. `my-org`). */
+/** Walk parents until a folder named like the npm scope (`my-org` or `@my-org`). */
 declare function findOrgFolder(repoRoot: string, scopeFolder: string, maxDepth?: number): string | null;
 /**
  * Prefer the checkout root when its name matches; else `packages/<shortName>`
@@ -205,8 +205,8 @@ declare function resolveNamedPackageInCheckout(checkoutRoot: string, packageName
 /**
  * Sibling checkout without portal metadata (org-folder layout):
  * - direct neighbor → `../shortName` (desk + CI checkouts into a shared parent)
- * - org folder named like the npm scope → `{org}/{shortName}` (walk-up)
- * - cross-org → `../../{scope}/shortName`
+ * - org folder named like the npm scope → `{org}/{shortName}` (walk-up; `{org}` = `my-org` or `@my-org`)
+ * - cross-org → `../../{scope}/shortName` (same org basename variants)
  * Requires package.json `name` to match (skips workspace roots that only host packages/).
  */
 declare function resolvePackageRootFromOrgLayout(repoRoot: string, packageName: string): string | null;
@@ -279,7 +279,20 @@ type FootholdInstallResult = {
  */
 declare function runFootholdInstall(options?: FootholdInstallOptions): FootholdInstallResult;
 
-type LeakRuleId = 'literal-npm-github-auth' | 'literal-auth-token' | 'github-pat' | 'npm-access-token' | 'literal-env-token' | 'forbidden-path';
+/** Desk / user brand inventory — never ship real product names inside the foothold package. */
+type BrandScanManifest = {
+    /** Case-insensitive substrings to flag in scanned text. */
+    needles: string[];
+    /**
+     * Optional path prefixes relative to repo root (e.g. `src/`, `defaults/`).
+     * When omitted or empty, all files already selected by the leak scan are checked.
+     */
+    include?: string[];
+    /** Optional path prefixes to skip even when include matches. */
+    exclude?: string[];
+};
+
+type LeakRuleId = 'literal-npm-github-auth' | 'literal-auth-token' | 'github-pat' | 'npm-access-token' | 'literal-env-token' | 'forbidden-path' | 'product-brand';
 type LeakFinding = {
     rule: LeakRuleId;
     repoRoot: string;
@@ -293,6 +306,9 @@ type LeakScanOptions = {
     staged?: boolean;
     /** When set, only these paths relative to repoRoot (from `git ls-files`). */
     paths?: string[];
+    /** Loaded from desk/user brand-scan.json; omit to skip brand rules. */
+    brandScan?: BrandScanManifest | null;
+    env?: NodeJS.ProcessEnv;
 };
 type LeakScanSummary = {
     repoRoot: string;
@@ -300,11 +316,20 @@ type LeakScanSummary = {
     filesScanned: number;
 };
 
-declare function scanTextContent(repoRoot: string, relPath: string, content: string): LeakFinding[];
+declare function scanTextContent(repoRoot: string, relPath: string, content: string, brandScan?: BrandScanManifest | null): LeakFinding[];
 declare function scanRepoForLeaks(options: LeakScanOptions): LeakScanSummary;
 declare function discoverGitRepos(parentDir: string, depth?: number): string[];
-declare function scanManyRepos(repoRoots: string[], staged?: boolean): LeakScanSummary[];
+declare function scanManyRepos(repoRoots: string[], options?: {
+    staged?: boolean;
+    brandScan?: BrandScanManifest | null;
+    env?: NodeJS.ProcessEnv;
+}): LeakScanSummary[];
 declare function formatScanReport(summaries: LeakScanSummary[]): string;
+
+declare function loadBrandScanManifest(path: string): BrandScanManifest;
+/** Resolve brand scan: explicit → env → desk walk-up → XDG. Missing = brand rules off. */
+declare function resolveBrandScanPath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string | null;
+declare function loadBrandScanForRepo(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): BrandScanManifest | null;
 
 type OrgScanConfig = {
     /** Default 2 — nested monorepos under each root. */
@@ -580,4 +605,4 @@ declare function checkRuntime(config: WorkspaceRuntimeConfig, probe: RuntimeProb
  */
 declare function satisfiesVersion(actualRaw: string, rangeRaw: string): boolean;
 
-export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type CheckoutReport, type ConfigAuditReport, type ConfigShadowReport, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type LeakFinding, type LeakRuleId, type LeakScanSummary, type MonorepoConfig, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProveStepResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeYarnrcYaml, normalizeToken, npmrcTemplateHash, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };
+export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type BrandScanManifest, type CheckoutReport, type ConfigAuditReport, type ConfigShadowReport, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type LeakFinding, type LeakRuleId, type LeakScanSummary, type MonorepoConfig, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProveStepResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadBrandScanForRepo, loadBrandScanManifest, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeYarnrcYaml, normalizeToken, npmrcTemplateHash, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveBrandScanPath, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };

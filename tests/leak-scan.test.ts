@@ -35,9 +35,9 @@ describe('scanRepoForLeaks', () => {
     const root = mkdtempSync(join(tmpdir(), 'dr-scan-'))
     writeFileSync(
       join(root, '.npmrc'),
-      '@foo:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${NPM_TOKEN}\n',
+      '@my-org:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${NPM_TOKEN}\n',
     )
-    const summary = scanRepoForLeaks({ repoRoot: root, paths: ['.npmrc'] })
+    const summary = scanRepoForLeaks({ repoRoot: root, paths: ['.npmrc'], brandScan: null })
     expect(summary.findings).toEqual([])
   })
 
@@ -45,7 +45,7 @@ describe('scanRepoForLeaks', () => {
     const root = mkdtempSync(join(tmpdir(), 'dr-scan-'))
     mkdirSync(root, { recursive: true })
     writeFileSync(join(root, '.npmrc'), '//npm.pkg.github.com/:_authToken=gho_abcdefghij123456789012345678')
-    const summary = scanRepoForLeaks({ repoRoot: root, paths: ['.npmrc'] })
+    const summary = scanRepoForLeaks({ repoRoot: root, paths: ['.npmrc'], brandScan: null })
     expect(summary.findings.length).toBeGreaterThan(0)
   })
 
@@ -56,6 +56,7 @@ describe('scanRepoForLeaks', () => {
     const summary = scanRepoForLeaks({
       repoRoot: root,
       paths: ['.npmrc.publish', 'secrets.env'],
+      brandScan: null,
     })
     expect(summary.findings.filter((f) => f.rule === 'forbidden-path')).toHaveLength(2)
   })

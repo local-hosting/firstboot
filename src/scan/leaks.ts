@@ -1,7 +1,9 @@
 import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import type { BrandScanManifest } from '../types/brand-scan.js'
 import type { LeakFinding, LeakScanOptions, LeakScanSummary } from '../types/leak-scan.js'
+import { loadBrandScanForRepo, pathMatchesBrandScan } from './brand-config.js'
 import { FORBIDDEN_COMMITTED_PATHS, LINE_RULES } from './patterns.js'
 
 const MAX_FILE_BYTES = 512 * 1024
@@ -31,10 +33,39 @@ function redactSnippet(line: string): string {
     .replace(/(:_authToken=)([^$\s{][^\s]*)/g, '$1***')
 }
 
+function scanBrandNeedles(
+  repoRoot: string,
+  relPath: string,
+  content: string,
+  brandScan: BrandScanManifest,
+): LeakFinding[] {
+  if (!pathMatchesBrandScan(relPath, brandScan)) return []
+  const findings: LeakFinding[] = []
+  const lines = content.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    const lower = line.toLowerCase()
+    for (const needle of brandScan.needles) {
+      if (!lower.includes(needle.toLowerCase())) continue
+      findings.push({
+        rule: 'product-brand',
+        repoRoot,
+        path: relPath,
+        line: i + 1,
+        snippet: redactSnippet(line),
+        message: 'Product brand / org name (keep out of westlane-published sources; use placeholders)',
+      })
+      break
+    }
+  }
+  return findings
+}
+
 export function scanTextContent(
   repoRoot: string,
   relPath: string,
   content: string,
+  brandScan?: BrandScanManifest | null,
 ): LeakFinding[] {
   const findings: LeakFinding[] = []
   const lines = content.split('\n')
@@ -52,6 +83,10 @@ export function scanTextContent(
         })
       }
     }
+  }
+
+  if (brandScan) {
+    findings.push(...scanBrandNeedles(repoRoot, relPath, content, brandScan))
   }
 
   return findings
@@ -112,6 +147,10 @@ export function scanRepoForLeaks(options: LeakScanOptions): LeakScanSummary {
   const repoRoot = options.repoRoot
   const findings: LeakFinding[] = []
   let filesScanned = 0
+  const brandScan =
+    options.brandScan === undefined
+      ? loadBrandScanForRepo(repoRoot, options.env ?? process.env)
+      : options.brandScan
 
   if (options.staged) {
     const stagedPaths = gitStagedPaths(repoRoot)
@@ -132,7 +171,7 @@ export function scanRepoForLeaks(options: LeakScanOptions): LeakScanSummary {
     }
     const added = gitStagedAddedLines(repoRoot)
     for (const row of added) {
-      findings.push(...scanTextContent(repoRoot, row.path, row.content))
+      findings.push(...scanTextContent(repoRoot, row.path, row.content, brandScan))
     }
     filesScanned = Math.max(stagedPaths.length, added.length)
     return { repoRoot, findings, filesScanned }
@@ -186,7 +225,7 @@ export function scanRepoForLeaks(options: LeakScanOptions): LeakScanSummary {
     if (content.includes('\0')) continue
 
     filesScanned++
-    findings.push(...scanTextContent(repoRoot, rel, content))
+    findings.push(...scanTextContent(repoRoot, rel, content, brandScan))
   }
 
   return { repoRoot, findings, filesScanned }
@@ -222,8 +261,18 @@ export function discoverGitRepos(parentDir: string, depth = 1): string[] {
   return [...new Set(roots)].sort()
 }
 
-export function scanManyRepos(repoRoots: string[], staged = false): LeakScanSummary[] {
-  return repoRoots.map((repoRoot) => scanRepoForLeaks({ repoRoot, staged }))
+export function scanManyRepos(
+  repoRoots: string[],
+  options: { staged?: boolean; brandScan?: BrandScanManifest | null; env?: NodeJS.ProcessEnv } = {},
+): LeakScanSummary[] {
+  return repoRoots.map((repoRoot) =>
+    scanRepoForLeaks({
+      repoRoot,
+      staged: options.staged,
+      brandScan: options.brandScan,
+      env: options.env,
+    }),
+  )
 }
 
 export function formatScanReport(summaries: LeakScanSummary[]): string {
@@ -241,7 +290,7 @@ export function formatScanReport(summaries: LeakScanSummary[]): string {
     }
   }
   if (total === 0) {
-    return `✅ No registry token leaks (${summaries.length} repo(s), ${summaries.reduce((n, s) => n + s.filesScanned, 0)} file(s))`
+    return `✅ No token or brand findings (${summaries.length} repo(s), ${summaries.reduce((n, s) => n + s.filesScanned, 0)} file(s))`
   }
   return `❌ ${total} finding(s)${lines.join('\n')}`
 }

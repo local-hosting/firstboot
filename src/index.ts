@@ -86,6 +86,7 @@ export {
   type SiblingPortalPlan,
 } from './install/foothold-install.js'
 export type { LeakFinding, LeakRuleId, LeakScanSummary } from './types/leak-scan.js'
+export type { BrandScanManifest } from './types/brand-scan.js'
 export {
   discoverGitRepos,
   formatScanReport,
@@ -93,6 +94,11 @@ export {
   scanRepoForLeaks,
   scanTextContent,
 } from './scan/leaks.js'
+export {
+  loadBrandScanForRepo,
+  loadBrandScanManifest,
+  resolveBrandScanPath,
+} from './scan/brand-config.js'
 export { loadOrgScanConfig, resolveRootsFromConfig } from './scan/config.js'
 export type { OrgScanConfig } from './types/scan-config.js'
 export type { AdoptConfig, AdoptParentConfig } from './types/adopt-config.js'

@@ -28,6 +28,8 @@ import {
   inspectDeskRepo,
   listPackageJsonPaths,
   loadAdoptConfig,
+  loadBrandScanForRepo,
+  loadBrandScanManifest,
   loadConsumerWorkspaceManifest,
   loadDependencyPolicyForRepo,
   loadDependencyPolicyManifest,
@@ -45,6 +47,7 @@ import {
   registryBundleHash,
   resolveAdoptConfig,
   resolveAdoptConfigEnv,
+  resolveBrandScanPath,
   resolveConsumerWorkspacePath,
   resolveDepsPolicyEnv,
   resolveDeskRepoRoots,
@@ -65,7 +68,7 @@ import {
   scopedRegistriesFromManifest,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-OEJQ7AMX.js";
+} from "./chunk-TXFSO3HT.js";
 import {
   bundledExampleDependencyPolicyPath,
   bundledExampleManifestPath,
@@ -90,7 +93,7 @@ import {
   resolveYarnrcTemplatePath,
   scopePatternFromManifest,
   userConsumerScopesCandidates
-} from "./chunk-WR7DKRGT.js";
+} from "./chunk-SCYYYOQG.js";
 export {
   POLICY_BLOCKS,
   adoptConsumerRepo,
@@ -130,6 +133,8 @@ export {
   listDeclaredScopedDeps,
   listPackageJsonPaths,
   loadAdoptConfig,
+  loadBrandScanForRepo,
+  loadBrandScanManifest,
   loadConsumerScopesForRepo,
   loadConsumerScopesManifest,
   loadConsumerWorkspaceManifest,
@@ -151,6 +156,7 @@ export {
   registryBundleHash,
   resolveAdoptConfig,
   resolveAdoptConfigEnv,
+  resolveBrandScanPath,
   resolveConsumerScopesPath,
   resolveConsumerWorkspacePath,
   resolveDependencyPolicyPath,

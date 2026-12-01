@@ -39,7 +39,7 @@ Keep semver in `package.json`, then `foothold install`. Optional desk clone map:
 | `foothold install` | Yarn install; local checkout when present |
 | `foothold consumer-install` | Postinstall links when a checkout is present |
 | `foothold doctor` | Check desk layout |
-| `foothold scan` | Find leaked tokens in git |
+| `foothold scan` | Find leaked tokens in git; optional brand needles from `~/.config/foothold/brand-scan.json` |
 | `foothold deps sync` | Align deps from desk `dependency-policy.json` (walk-up; no per-repo policy) |
 | `foothold config audit` | Flag redundant per-repo `consumer-scopes.json` / `consumerInstall` |
 | `foothold adopt --config …` | Wire foothold into many repos |

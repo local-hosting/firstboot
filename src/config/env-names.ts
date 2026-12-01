@@ -17,3 +17,9 @@ export function resolveDepsPolicyEnv(
 ): string | undefined {
   return env.FOOTHOLD_DEPS_POLICY_PATH
 }
+
+export function resolveBrandScanEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  return env.FOOTHOLD_BRAND_SCAN_PATH
+}

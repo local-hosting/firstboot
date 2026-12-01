@@ -10,11 +10,13 @@ import {
   formatDeskSyncReport,
   formatDoctorReport,
   formatScanReport,
+  loadBrandScanForRepo,
   probeGitHubPackages,
   readGitHubPackagesToken,
   resolveAdoptConfig,
   resolveAdoptConfigEnv,
   resolveAdoptParent,
+  resolveBrandScanEnv,
   resolveDepsPolicyEnv,
   resolveDeskRepoRoots,
   resolveScanConfigEnv,
@@ -26,13 +28,14 @@ import {
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-OEJQ7AMX.js";
+} from "./chunk-TXFSO3HT.js";
 import {
+  bundledExampleBrandScanPath,
   bundledExampleDependencyPolicyPath,
   bundledExampleManifestPath,
   packageRootDir,
   resolveOrgScanConfigPath
-} from "./chunk-WR7DKRGT.js";
+} from "./chunk-SCYYYOQG.js";
 
 // src/cli.ts
 import { copyFileSync, mkdirSync } from "fs";
@@ -64,7 +67,7 @@ async function main() {
   foothold install [--cwd path] [--dry-run] [--] [yarn-install-args...]
   foothold run [--literal-auth] [--cwd path] -- <command> [args...]
   foothold init [--cwd path] [--copy-examples]
-  foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--staged] [--json]
+  foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--brand-scan file] [--staged] [--json]
   foothold adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
   foothold adopt --parent dir [--scopes file]... [--depth n] [--dependency semver] [--dry-run] [--force-scopes] [--portal]
   foothold doctor [--cwd path] [--clone] [--prove] [--json]
@@ -256,22 +259,36 @@ async function main() {
       const staged = flag("--staged");
       const parent = option("--parent");
       const optConfig = option("--config");
+      const optBrandScan = option("--brand-scan");
       const envScan = resolveScanConfigEnv();
       const scanConfigPath = optConfig ? resolve(repoRoot(), optConfig) : envScan && existsSync(envScan) ? envScan : resolveOrgScanConfigPath(repoRoot(), process.env) ?? void 0;
       const depthRaw = option("--depth");
       const depth = depthRaw ? Number.parseInt(depthRaw, 10) : 1;
-      const { repoRoots: roots } = resolveDeskRepoRoots(repoRoot(), {
+      const root = repoRoot();
+      const { repoRoots: roots } = resolveDeskRepoRoots(root, {
         orgScanConfigPath: scanConfigPath,
-        parent: parent ? resolve(repoRoot(), parent) : void 0,
+        parent: parent ? resolve(root, parent) : void 0,
         depth: Number.isFinite(depth) ? depth : 1
       });
       if (roots.length === 0) {
         console.error("\u274C No git repositories found to scan");
         process.exit(1);
       }
-      const summaries = scanManyRepos(roots, staged);
+      const brandEnv = { ...process.env };
+      const brandEnvPath = resolveBrandScanEnv();
+      if (optBrandScan) {
+        brandEnv.FOOTHOLD_BRAND_SCAN_PATH = resolve(root, optBrandScan);
+      } else if (brandEnvPath) {
+        brandEnv.FOOTHOLD_BRAND_SCAN_PATH = brandEnvPath;
+      }
+      const brandScan = loadBrandScanForRepo(root, brandEnv);
+      const summaries = scanManyRepos(roots, {
+        staged,
+        brandScan,
+        env: brandEnv
+      });
       if (flag("--json")) {
-        console.log(JSON.stringify({ summaries }, null, 2));
+        console.log(JSON.stringify({ summaries, brandScanEnabled: Boolean(brandScan) }, null, 2));
       } else {
         const withFindings = summaries.filter((s) => s.findings.length > 0);
         if (withFindings.length > 0) {
@@ -283,8 +300,9 @@ async function main() {
           }
         }
         if (withFindings.length === 0) {
+          const brandNote = brandScan ? `; brand rules on (${brandScan.needles.length} needle(s))` : "; brand rules off (no brand-scan.json)";
           console.log(
-            `\u2705 No registry token leaks (${summaries.length} repo(s))`
+            `\u2705 No token or brand findings (${summaries.length} repo(s)${brandNote})`
           );
         }
       }
@@ -312,7 +330,8 @@ async function main() {
             {
               from: bundledExampleDependencyPolicyPath(),
               to: "dependency-policy.json"
-            }
+            },
+            { from: bundledExampleBrandScanPath(), to: "brand-scan.json" }
           ];
           for (const { from, to } of examples) {
             const dest = join(deskTarget, to);
