@@ -1,6 +1,6 @@
 {
   "name": "foothold",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "Desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
   "type": "module",
   "license": "MIT",
@@ -26,6 +26,7 @@
     "./defaults/consumer.yarnrc.example.yml": "./defaults/consumer.yarnrc.example.yml",
     "./defaults/org-scan.example.json": "./defaults/org-scan.example.json",
     "./defaults/adopt.example.json": "./defaults/adopt.example.json",
+    "./defaults/dependency-policy.example.json": "./defaults/dependency-policy.example.json",
     "./defaults/consumer-workspace.example.json": "./defaults/consumer-workspace.example.json",
     "./defaults/desk.repos.example.yaml": "./defaults/desk.repos.example.yaml",
     "./defaults/consumer.npmrc.template": "./defaults/consumer.npmrc.template"

@@ -4,7 +4,9 @@ import {
   adoptFromResolvedConfig,
   applyEnsureToProcess,
   createEphemeralRegistryAuth,
-  discoverGitRepos,
+  findDeskFootholdDir,
+  formatConfigShadowReport,
+  formatDepAlignReport,
   formatDeskSyncReport,
   formatDoctorReport,
   formatScanReport,
@@ -13,22 +15,27 @@ import {
   resolveAdoptConfig,
   resolveAdoptConfigEnv,
   resolveAdoptParent,
-  resolveRootsFromConfig,
+  resolveDepsPolicyEnv,
+  resolveDeskRepoRoots,
   resolveScanConfigEnv,
+  runConfigAudit,
   runConsumerInstall,
+  runDepsSync,
   runDoctor,
   runFootholdInstall,
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-W4LO757Z.js";
+} from "./chunk-OEJQ7AMX.js";
 import {
+  bundledExampleDependencyPolicyPath,
   bundledExampleManifestPath,
-  packageRootDir
-} from "./chunk-IJAKSXTB.js";
+  packageRootDir,
+  resolveOrgScanConfigPath
+} from "./chunk-WR7DKRGT.js";
 
 // src/cli.ts
-import { copyFileSync } from "fs";
+import { copyFileSync, mkdirSync } from "fs";
 import { readFileSync, existsSync } from "fs";
 import { join, resolve } from "path";
 var argv = process.argv.slice(2);
@@ -63,6 +70,8 @@ async function main() {
   foothold doctor [--cwd path] [--clone] [--prove] [--json]
   foothold desk sync [--cwd deskRoot] [--file desk.repos.yaml] [--update] [--dry-run] [--json]
   foothold desk check [--cwd deskRoot] [--file desk.repos.yaml] [--json]
+  foothold deps sync [--cwd path] [--policy file] [--config org-scan.json] [--parent dir] [--depth n] [--workspaces] [--write] [--json]
+  foothold config audit [--cwd path] [--config org-scan.json] [--parent dir] [--depth n] [--json]
 `);
     process.exit(0);
   }
@@ -246,18 +255,16 @@ async function main() {
     case "scan": {
       const staged = flag("--staged");
       const parent = option("--parent");
-      const configPath = option("--config") ?? resolveScanConfigEnv();
+      const optConfig = option("--config");
+      const envScan = resolveScanConfigEnv();
+      const scanConfigPath = optConfig ? resolve(repoRoot(), optConfig) : envScan && existsSync(envScan) ? envScan : resolveOrgScanConfigPath(repoRoot(), process.env) ?? void 0;
       const depthRaw = option("--depth");
       const depth = depthRaw ? Number.parseInt(depthRaw, 10) : 1;
-      let roots;
-      if (configPath) {
-        const resolved = resolveRootsFromConfig(resolve(configPath));
-        roots = resolved.repoRoots;
-      } else if (parent) {
-        roots = discoverGitRepos(resolve(parent), Number.isFinite(depth) ? depth : 1);
-      } else {
-        roots = [repoRoot()];
-      }
+      const { repoRoots: roots } = resolveDeskRepoRoots(repoRoot(), {
+        orgScanConfigPath: scanConfigPath,
+        parent: parent ? resolve(repoRoot(), parent) : void 0,
+        depth: Number.isFinite(depth) ? depth : 1
+      });
       if (roots.length === 0) {
         console.error("\u274C No git repositories found to scan");
         process.exit(1);
@@ -293,8 +300,29 @@ async function main() {
         process.exit(1);
       }
       if (flag("--copy-examples")) {
-        copyFileSync(bundledExampleManifestPath(), join(root, "consumer-scopes.json"));
-        console.log("\u2705 copied consumer-scopes.example \u2192 consumer-scopes.json (edit scopes)");
+        const existingDesk = findDeskFootholdDir(root);
+        if (existingDesk) {
+          console.log(`\u2705 desk foothold: ${existingDesk} (scopes resolve via walk-up \u2014 no per-repo copy)`);
+        } else {
+          const deskTarget = join(root, ".github", "foothold");
+          mkdirSync(deskTarget, { recursive: true });
+          const examples = [
+            { from: bundledExampleManifestPath(), to: "consumer-scopes.json" },
+            { from: join(packageRootDir(), "defaults/org-scan.example.json"), to: "org-scan.json" },
+            {
+              from: bundledExampleDependencyPolicyPath(),
+              to: "dependency-policy.json"
+            }
+          ];
+          for (const { from, to } of examples) {
+            const dest = join(deskTarget, to);
+            if (!existsSync(dest)) {
+              copyFileSync(from, dest);
+              console.log(`\u2705 created ${dest}`);
+            }
+          }
+          console.log("\u2705 desk SSoT under .github/foothold \u2014 product repos need only foothold postinstall");
+        }
       }
       writeConsumerRegistryFiles({ repoRoot: root });
       const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
@@ -351,6 +379,76 @@ async function main() {
           else console.error(text);
         }
         process.exit(report.ok ? 0 : 1);
+      } catch (err) {
+        console.error(`\u274C ${err instanceof Error ? err.message : err}`);
+        process.exit(1);
+      }
+      break;
+    }
+    case "config": {
+      const sub = argv[1];
+      if (sub !== "audit") {
+        console.error(
+          "usage: foothold config audit [--cwd path] [--config org-scan.json] [--parent dir] [--depth n] [--json]"
+        );
+        process.exit(1);
+      }
+      const depthRaw = option("--depth");
+      const depth = depthRaw ? Number.parseInt(depthRaw, 10) : void 0;
+      const report = runConfigAudit({
+        cwd: repoRoot(),
+        scanConfigPath: option("--config") ?? resolveScanConfigEnv(),
+        parent: option("--parent"),
+        depth: depth != null && Number.isFinite(depth) ? depth : void 0
+      });
+      if (flag("--json")) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(formatConfigShadowReport(report.repos));
+        if (report.orgScanConfigPath) {
+          console.log(`org-scan: ${report.orgScanConfigPath}`);
+        }
+      }
+      const failed = report.repos.some((r) => r.warnings.length > 0);
+      process.exit(failed ? 1 : 0);
+      break;
+    }
+    case "deps": {
+      const sub = argv[1];
+      if (sub !== "sync") {
+        console.error(
+          "usage: foothold deps sync [--cwd path] [--policy file] [--config org-scan.json] [--parent dir] [--depth n] [--workspaces] [--write] [--json]"
+        );
+        process.exit(1);
+      }
+      const depthRaw = option("--depth");
+      const depth = depthRaw ? Number.parseInt(depthRaw, 10) : 1;
+      try {
+        const depsOptConfig = option("--config");
+        const depsScanPath = depsOptConfig ? resolve(repoRoot(), depsOptConfig) : resolveScanConfigEnv() ?? resolveOrgScanConfigPath(repoRoot(), process.env) ?? void 0;
+        const report = runDepsSync({
+          cwd: repoRoot(),
+          policyPath: option("--policy") ?? resolveDepsPolicyEnv(),
+          scanConfigPath: depsScanPath,
+          parent: option("--parent"),
+          depth: Number.isFinite(depth) ? depth : 1,
+          includeWorkspaces: flag("--workspaces"),
+          write: flag("--write")
+        });
+        if (flag("--json")) {
+          console.log(JSON.stringify(report, null, 2));
+        } else {
+          const text = formatDepAlignReport(report, !flag("--write"));
+          const pending = report.repos.some(
+            (r) => r.status === "ok" && r.changes.length > 0
+          );
+          const errors = report.repos.some((r) => r.status === "error");
+          if (errors) console.error(text);
+          else console.log(text);
+          if (errors) process.exit(1);
+          if (pending && !flag("--write")) process.exit(1);
+          process.exit(0);
+        }
       } catch (err) {
         console.error(`\u274C ${err instanceof Error ? err.message : err}`);
         process.exit(1);

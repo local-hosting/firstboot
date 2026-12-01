@@ -11,3 +11,9 @@ export function resolveScanConfigEnv(
 ): string | undefined {
   return env.FOOTHOLD_SCAN_CONFIG
 }
+
+export function resolveDepsPolicyEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  return env.FOOTHOLD_DEPS_POLICY_PATH
+}

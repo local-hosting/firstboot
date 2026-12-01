@@ -5,7 +5,7 @@ import {
   resolveConsumerScopesPath,
   resolveSiblingInstallPath,
   scopePatternFromManifest
-} from "../chunk-IJAKSXTB.js";
+} from "../chunk-WR7DKRGT.js";
 
 // src/vite/index.ts
 import { createConsumerPortalResolve } from "@westlane/vite-resolver";

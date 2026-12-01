@@ -1,14 +1,17 @@
 import {
+  bundledExampleDependencyPolicyPath,
   isRegistryOnly,
   listDeclaredScopedDeps,
   loadConsumerScopesForRepo,
   manifestOrEmpty,
   packageRootDir,
   readConsumerInstallConfig,
+  resolveDependencyPolicyPath,
+  resolveOrgScanConfigPath,
   resolvePackageRootFromOrgLayout,
   resolveRootFromEnv,
   resolveSiblingInstallPath
-} from "./chunk-IJAKSXTB.js";
+} from "./chunk-WR7DKRGT.js";
 
 // src/auth/token.ts
 import { execSync } from "child_process";
@@ -561,7 +564,7 @@ function runFootholdInstall(options = {}) {
 }
 
 // src/config/dependency-default.ts
-var FOOTHOLD_DEPENDENCY_DEFAULT = ">=0.0.6";
+var FOOTHOLD_DEPENDENCY_DEFAULT = ">=0.0.7";
 
 // src/config/env-names.ts
 function resolveAdoptConfigEnv(env = process.env) {
@@ -569,6 +572,9 @@ function resolveAdoptConfigEnv(env = process.env) {
 }
 function resolveScanConfigEnv(env = process.env) {
   return env.FOOTHOLD_SCAN_CONFIG;
+}
+function resolveDepsPolicyEnv(env = process.env) {
+  return env.FOOTHOLD_DEPS_POLICY_PATH;
 }
 
 // src/scan/leaks.ts
@@ -868,20 +874,394 @@ ${label}`);
   return `\u274C ${total} finding(s)${lines.join("\n")}`;
 }
 
-// src/adopt/config.ts
+// src/scan/config.ts
 import { existsSync as existsSync6, readFileSync as readFileSync5 } from "fs";
 import { dirname as dirname2, resolve as resolve3 } from "path";
+function loadOrgScanConfig(path) {
+  const raw = JSON.parse(readFileSync5(path, "utf8"));
+  if (!Array.isArray(raw.roots) || raw.roots.length === 0) {
+    throw new Error('scan config requires non-empty "roots" array');
+  }
+  return raw;
+}
+function resolveRootsFromConfig(configPath) {
+  const config = loadOrgScanConfig(configPath);
+  const base = dirname2(resolve3(configPath));
+  const depth = config.depth ?? 2;
+  const repoRoots = /* @__PURE__ */ new Set();
+  for (const root of config.roots) {
+    const abs = root.startsWith("~") ? resolve3(process.env.HOME ?? "", root.slice(1)) : resolve3(base, root);
+    if (!existsSync6(abs)) {
+      console.warn(`scan config: skipping missing root ${abs}`);
+      continue;
+    }
+    for (const repo of discoverGitRepos(abs, depth)) {
+      repoRoots.add(repo);
+    }
+  }
+  return { depth, repoRoots: [...repoRoots].sort() };
+}
+
+// src/config/desk.ts
+import { existsSync as existsSync7 } from "fs";
+import { dirname as dirname3, join as join6, resolve as resolve4 } from "path";
+var DESK_MARKERS = [
+  "consumer-scopes.json",
+  "org-scan.json",
+  "dependency-policy.json"
+];
+function findDeskFootholdDir(repoRoot, maxLevels = 12) {
+  let dir = resolve4(repoRoot);
+  for (let i = 0; i < maxLevels; i++) {
+    for (const rel of [".github/foothold", "foothold"]) {
+      const desk = join6(dir, rel);
+      if (DESK_MARKERS.some((name) => existsSync7(join6(desk, name)))) {
+        return desk;
+      }
+    }
+    const parent = dirname3(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+function resolveDeskRepoRoots(anchor, options = {}) {
+  if (options.orgScanConfigPath) {
+    const { repoRoots } = resolveRootsFromConfig(options.orgScanConfigPath);
+    return { repoRoots, orgScanConfigPath: options.orgScanConfigPath };
+  }
+  if (options.parent) {
+    const depth = options.depth ?? 1;
+    const parent = resolve4(anchor, options.parent);
+    return {
+      repoRoots: discoverGitRepos(parent, depth),
+      orgScanConfigPath: null
+    };
+  }
+  const discovered = resolveOrgScanConfigPath(anchor, process.env);
+  if (discovered) {
+    const { repoRoots } = resolveRootsFromConfig(discovered);
+    return { repoRoots, orgScanConfigPath: discovered };
+  }
+  const desk = findDeskFootholdDir(anchor);
+  if (desk) {
+    const parent = dirname3(desk);
+    const repoRoots = discoverGitRepos(parent, 1);
+    if (repoRoots.length > 0) {
+      return { repoRoots, orgScanConfigPath: null };
+    }
+  }
+  return { repoRoots: [resolve4(anchor)], orgScanConfigPath: null };
+}
+var SHADOW_PATHS = [
+  "consumer-scopes.json",
+  "tooling/consumer-scopes.json",
+  "config/consumer-scopes.json",
+  "dependency-policy.json",
+  "tooling/dependency-policy.json",
+  "org-scan.json"
+];
+function auditRepoConfigShadowing(repoRoot) {
+  const deskDir = findDeskFootholdDir(repoRoot);
+  const warnings = [];
+  if (!deskDir) {
+    return { repoRoot, deskDir: null, warnings };
+  }
+  for (const rel of SHADOW_PATHS) {
+    if (existsSync7(join6(repoRoot, rel))) {
+      warnings.push(`redundant ${rel} \u2014 desk SSoT: ${deskDir}`);
+    }
+  }
+  const pkg = readConsumerInstallConfig(repoRoot);
+  if (pkg.consumerInstall?.manifest) {
+    warnings.push(
+      "remove package.json consumerInstall.manifest (scopes resolve via desk walk-up)"
+    );
+  }
+  if (pkg.devRegistry?.manifest) {
+    warnings.push("remove package.json devRegistry (retired \u2014 use foothold write + desk scopes)");
+  }
+  return { repoRoot, deskDir, warnings };
+}
+function formatConfigShadowReport(reports) {
+  const withWarnings = reports.filter((r) => r.warnings.length > 0);
+  if (withWarnings.length === 0) {
+    return `\u2705 No per-repo config shadows (${reports.length} repo(s); desk walk-up is enough)`;
+  }
+  const lines = ["Per-repo foothold files override desk policy \u2014 remove them:"];
+  for (const r of withWarnings) {
+    lines.push(`
+${r.repoRoot}`);
+    for (const w of r.warnings) lines.push(`  \u2022 ${w}`);
+  }
+  lines.push(`
+\u2014 ${withWarnings.length} repo(s) with redundant config`);
+  return lines.join("\n");
+}
+
+// src/config/audit.ts
+import { resolve as resolve5 } from "path";
+function runConfigAudit(options) {
+  const anchor = resolve5(options.cwd);
+  const scanPath = options.scanConfigPath ? resolve5(anchor, options.scanConfigPath) : void 0;
+  const { repoRoots, orgScanConfigPath } = resolveDeskRepoRoots(anchor, {
+    orgScanConfigPath: scanPath,
+    parent: options.parent ? resolve5(anchor, options.parent) : void 0,
+    depth: options.depth
+  });
+  const repos = repoRoots.map((repoRoot) => auditRepoConfigShadowing(repoRoot));
+  return { orgScanConfigPath, repos };
+}
+
+// src/types/dependency-policy.ts
+var POLICY_BLOCKS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "resolutions",
+  "overrides"
+];
+
+// src/deps/align.ts
+import { existsSync as existsSync8, readFileSync as readFileSync6, readdirSync as readdirSync2, writeFileSync as writeFileSync4 } from "fs";
+import { join as join7, relative as relative3, resolve as resolve6 } from "path";
+function workspaceGlobRoots(repoRoot, pkg) {
+  const patterns = [];
+  if (Array.isArray(pkg.workspaces)) patterns.push(...pkg.workspaces);
+  else if (pkg.workspaces?.packages) patterns.push(...pkg.workspaces.packages);
+  const roots = /* @__PURE__ */ new Set();
+  for (const pattern of patterns) {
+    if (!pattern.includes("*")) {
+      roots.add(resolve6(repoRoot, pattern));
+      continue;
+    }
+    const base = pattern.split("*")[0]?.replace(/\/$/, "") ?? "";
+    const parent = resolve6(repoRoot, base || ".");
+    if (!existsSync8(parent)) continue;
+    for (const entry of readdirSync2(parent, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const hit = join7(parent, entry.name, "package.json");
+      if (existsSync8(hit)) roots.add(join7(parent, entry.name));
+    }
+  }
+  if (roots.size === 0 && existsSync8(join7(repoRoot, "packages"))) {
+    for (const entry of readdirSync2(join7(repoRoot, "packages"), { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const hit = join7(repoRoot, "packages", entry.name, "package.json");
+      if (existsSync8(hit)) roots.add(join7(repoRoot, "packages", entry.name));
+    }
+  }
+  return [...roots];
+}
+function listPackageJsonPaths(repoRoot, options = {}) {
+  const rootPkg = join7(repoRoot, "package.json");
+  if (!existsSync8(rootPkg)) return [];
+  const paths = [rootPkg];
+  if (!options.includeWorkspaces) return paths;
+  let pkg = {};
+  try {
+    pkg = JSON.parse(readFileSync6(rootPkg, "utf8"));
+  } catch {
+    return paths;
+  }
+  for (const dir of workspaceGlobRoots(repoRoot, pkg)) {
+    const pkgPath = join7(dir, "package.json");
+    if (existsSync8(pkgPath) && !paths.includes(pkgPath)) paths.push(pkgPath);
+  }
+  return paths;
+}
+function blockAlwaysMerges(block) {
+  return block === "resolutions" || block === "overrides";
+}
+function planAlignPackageJson(pkgPath, policy) {
+  const onlyIfPresent = policy.onlyIfPresent !== false;
+  const pkg = JSON.parse(readFileSync6(pkgPath, "utf8"));
+  const changes = [];
+  const file = pkgPath;
+  for (const block of POLICY_BLOCKS) {
+    const desired = policy[block];
+    if (!desired || Object.keys(desired).length === 0) continue;
+    const currentBlock = pkg[block] ?? {};
+    for (const [name, after] of Object.entries(desired)) {
+      if (!blockAlwaysMerges(block) && onlyIfPresent && currentBlock[name] === void 0) {
+        continue;
+      }
+      const before = currentBlock[name];
+      if (before === after) continue;
+      if (!blockAlwaysMerges(block) && onlyIfPresent && before === void 0) {
+        continue;
+      }
+      changes.push({ file, block, package: name, before: before ?? "(missing)", after });
+    }
+  }
+  return changes;
+}
+function applyAlignPackageJson(pkgPath, policy, changes) {
+  if (changes.length === 0) return;
+  const pkg = JSON.parse(readFileSync6(pkgPath, "utf8"));
+  const relChanges = changes.filter((c) => c.file === pkgPath);
+  for (const change of relChanges) {
+    const block = change.block;
+    const record = { ...pkg[block] ?? {} };
+    record[change.package] = change.after;
+    pkg[block] = record;
+  }
+  writeFileSync4(pkgPath, `${JSON.stringify(pkg, null, 2)}
+`, "utf8");
+}
+function alignRepo(repoRoot, policy, options = {}) {
+  const pkgPaths = listPackageJsonPaths(repoRoot, {
+    includeWorkspaces: options.includeWorkspaces
+  });
+  if (pkgPaths.length === 0) {
+    return {
+      repoRoot,
+      status: "skipped",
+      reason: "no package.json",
+      changes: []
+    };
+  }
+  const changes = [];
+  const byFile = /* @__PURE__ */ new Map();
+  for (const pkgPath of pkgPaths) {
+    const planned = planAlignPackageJson(pkgPath, policy);
+    if (planned.length === 0) continue;
+    byFile.set(pkgPath, planned);
+    changes.push(...planned);
+  }
+  if (options.write) {
+    for (const [pkgPath, fileChanges] of byFile) {
+      applyAlignPackageJson(pkgPath, policy, fileChanges);
+    }
+  }
+  return {
+    repoRoot,
+    status: "ok",
+    changes
+  };
+}
+function alignManyRepos(repoRoots, policy, options = {}) {
+  const repos = [];
+  for (const repoRoot of repoRoots) {
+    try {
+      repos.push(alignRepo(repoRoot, policy, options));
+    } catch (err) {
+      repos.push({
+        repoRoot,
+        status: "error",
+        reason: err instanceof Error ? err.message : String(err),
+        changes: []
+      });
+    }
+  }
+  return {
+    policyPath: options.policyPath ?? null,
+    repos
+  };
+}
+function formatDepAlignReport(report, dryRun) {
+  const lines = [];
+  lines.push(
+    dryRun ? "foothold deps sync (dry-run \u2014 pass --write to apply)" : "foothold deps sync (applied)"
+  );
+  if (report.policyPath) lines.push(`policy: ${report.policyPath}`);
+  else lines.push("policy: (none \u2014 set desk .github/foothold/dependency-policy.json)");
+  let total = 0;
+  for (const repo of report.repos) {
+    if (repo.status === "skipped") {
+      lines.push(`\u23ED  ${repo.repoRoot} \u2014 ${repo.reason ?? "skipped"}`);
+      continue;
+    }
+    if (repo.status === "error") {
+      lines.push(`\u274C ${repo.repoRoot} \u2014 ${repo.reason ?? "error"}`);
+      continue;
+    }
+    if (repo.changes.length === 0) {
+      lines.push(`\u2705 ${repo.repoRoot} \u2014 already aligned`);
+      continue;
+    }
+    total += repo.changes.length;
+    const relRoot = repo.repoRoot;
+    lines.push(`\u{1F4E6} ${relRoot} (${repo.changes.length} change${repo.changes.length === 1 ? "" : "s"})`);
+    for (const c of repo.changes) {
+      const relFile = c.file === join7(repo.repoRoot, "package.json") ? "package.json" : relative3(repo.repoRoot, c.file);
+      lines.push(`   ${relFile} [${c.block}] ${c.package}: ${c.before} \u2192 ${c.after}`);
+    }
+  }
+  lines.push(`\u2014 ${total} change(s) across ${report.repos.length} repo(s)`);
+  return lines.join("\n");
+}
+
+// src/deps/policy.ts
+import { readFileSync as readFileSync7 } from "fs";
+function loadDependencyPolicyManifest(path) {
+  return JSON.parse(readFileSync7(path, "utf8"));
+}
+function loadDependencyPolicyForRepo(repoRoot, env = process.env, explicitPath) {
+  const path = resolveDependencyPolicyPath(repoRoot, env, explicitPath);
+  if (!path) return { path: null, manifest: null };
+  return { path, manifest: loadDependencyPolicyManifest(path) };
+}
+function exampleDependencyPolicyPath() {
+  return bundledExampleDependencyPolicyPath();
+}
+
+// src/deps/sync.ts
+import { existsSync as existsSync10 } from "fs";
+import { resolve as resolve7 } from "path";
+function resolveDepsSyncRepos(options) {
+  const { repoRoots } = resolveDeskRepoRoots(options.cwd, {
+    orgScanConfigPath: options.scanConfigPath,
+    parent: options.parent,
+    depth: options.depth
+  });
+  return repoRoots;
+}
+function runDepsSync(options) {
+  const anchor = resolve7(options.cwd);
+  const explicitPolicy = options.policyPath ? resolve7(anchor, options.policyPath) : void 0;
+  const explicitScanConfig = options.scanConfigPath ? resolve7(anchor, options.scanConfigPath) : void 0;
+  const { path: policyPath, manifest } = loadDependencyPolicyForRepo(
+    anchor,
+    process.env,
+    explicitPolicy
+  );
+  if (explicitPolicy && !existsSync10(explicitPolicy)) {
+    throw new Error(`policy file missing: ${explicitPolicy}`);
+  }
+  const policy = explicitPolicy != null ? loadDependencyPolicyManifest(explicitPolicy) : manifest;
+  const resolvedPolicyPath = explicitPolicy ?? policyPath;
+  if (!policy || !resolvedPolicyPath) {
+    throw new Error(
+      "dependency policy not found \u2014 add desk .github/foothold/dependency-policy.json or set FOOTHOLD_DEPS_POLICY_PATH"
+    );
+  }
+  const repoRoots = resolveDepsSyncRepos({
+    ...options,
+    scanConfigPath: explicitScanConfig,
+    parent: options.parent ? resolve7(anchor, options.parent) : void 0
+  });
+  return alignManyRepos(repoRoots, policy, {
+    includeWorkspaces: options.includeWorkspaces,
+    write: options.write,
+    policyPath: resolvedPolicyPath
+  });
+}
+
+// src/adopt/config.ts
+import { existsSync as existsSync11, readFileSync as readFileSync8 } from "fs";
+import { dirname as dirname4, resolve as resolve8 } from "path";
 function expandPath(raw, baseDir) {
   if (raw.startsWith("~/")) {
-    return resolve3(process.env.HOME ?? "", raw.slice(2));
+    return resolve8(process.env.HOME ?? "", raw.slice(2));
   }
   if (raw.startsWith("~")) {
-    return resolve3(process.env.HOME ?? "", raw.slice(1));
+    return resolve8(process.env.HOME ?? "", raw.slice(1));
   }
-  return resolve3(baseDir, raw);
+  return resolve8(baseDir, raw);
 }
 function loadAdoptConfig(path) {
-  const raw = JSON.parse(readFileSync5(path, "utf8"));
+  const raw = JSON.parse(readFileSync8(path, "utf8"));
   if (!Array.isArray(raw.parents) || raw.parents.length === 0) {
     throw new Error('adopt config requires non-empty "parents" array');
   }
@@ -889,7 +1269,7 @@ function loadAdoptConfig(path) {
 }
 function resolveAdoptConfig(configPath) {
   const config = loadAdoptConfig(configPath);
-  const base = dirname2(resolve3(configPath));
+  const base = dirname4(resolve8(configPath));
   const parents = [];
   for (const parent of config.parents) {
     parents.push(resolveAdoptParent(parent, base));
@@ -906,21 +1286,21 @@ function resolveAdoptParent(parent, baseDir) {
   return { root, scopesPath };
 }
 function findParentForRepo(repoRoot, parents) {
-  const abs = resolve3(repoRoot);
+  const abs = resolve8(repoRoot);
   const matches = parents.filter((p) => abs === p.root || abs.startsWith(`${p.root}/`)).sort((a, b) => b.root.length - a.root.length);
   return matches[0];
 }
 function assertScopesFile(scopesPath) {
   if (!scopesPath) return void 0;
-  if (!existsSync6(scopesPath)) {
+  if (!existsSync11(scopesPath)) {
     throw new Error(`adopt scopes file not found: ${scopesPath}`);
   }
   return scopesPath;
 }
 
 // src/adopt/adopt-consumer.ts
-import { copyFileSync, existsSync as existsSync7, readFileSync as readFileSync6, writeFileSync as writeFileSync4 } from "fs";
-import { basename, join as join6, relative as relative3, resolve as resolve4 } from "path";
+import { copyFileSync, existsSync as existsSync12, readFileSync as readFileSync9, writeFileSync as writeFileSync5 } from "fs";
+import { basename, join as join8, relative as relative4, resolve as resolve9 } from "path";
 var PACKAGE_NAME = "foothold";
 var POSTINSTALL = "foothold consumer-install";
 var RETIRED_SCRIPT_NAMES = ["registry:ensure", "deps:install"];
@@ -932,13 +1312,13 @@ function stripLegacyConsumerInstall(postinstall) {
 function resolveDependency(repoRoot, dependency, portalRoot) {
   if (!dependency.startsWith("portal:")) return dependency;
   const target = portalRoot ?? packageRootDir();
-  const rel = relative3(repoRoot, resolve4(target)).replace(/\\/g, "/");
+  const rel = relative4(repoRoot, resolve9(target)).replace(/\\/g, "/");
   if (!rel || rel === ".") return "portal:.";
   return rel.startsWith("..") ? `portal:${rel}` : `portal:./${rel}`;
 }
 function patchPackageJson(pkgPath, dependency, dryRun) {
-  const pkg = JSON.parse(readFileSync6(pkgPath, "utf8"));
-  const repoName = basename(resolve4(pkgPath, ".."));
+  const pkg = JSON.parse(readFileSync9(pkgPath, "utf8"));
+  const repoName = basename(resolve9(pkgPath, ".."));
   if (SKIP_REPO_NAMES.has(repoName) || pkg.name === PACKAGE_NAME) {
     return { changed: false, reason: "foothold package" };
   }
@@ -978,28 +1358,28 @@ function patchPackageJson(pkgPath, dependency, dryRun) {
     return { changed: false, reason: "already adopted" };
   }
   if (!dryRun) {
-    writeFileSync4(pkgPath, `${JSON.stringify(pkg, null, 2)}
+    writeFileSync5(pkgPath, `${JSON.stringify(pkg, null, 2)}
 `, "utf8");
   }
   return { changed: true };
 }
 function adoptConsumerRepo(repoRoot, options) {
-  const root = resolve4(repoRoot);
+  const root = resolve9(repoRoot);
   const name = basename(root);
   if (SKIP_REPO_NAMES.has(name)) {
     return { repoRoot: root, status: "skipped", reason: "excluded name" };
   }
-  const pkgPath = join6(root, "package.json");
-  if (!existsSync7(pkgPath)) {
+  const pkgPath = join8(root, "package.json");
+  if (!existsSync12(pkgPath)) {
     return { repoRoot: root, status: "skipped", reason: "no package.json" };
   }
   const parent = findParentForRepo(root, options.parents);
   if (!parent) {
     return { repoRoot: root, status: "skipped", reason: "not under a configured parent" };
   }
-  const scopesDest = join6(root, "consumer-scopes.json");
+  const scopesDest = join8(root, "consumer-scopes.json");
   const copyScopes = options.copyScopes === true || options.forceScopes === true;
-  if (copyScopes && (!existsSync7(scopesDest) || options.forceScopes)) {
+  if (copyScopes && (!existsSync12(scopesDest) || options.forceScopes)) {
     let scopesSrc;
     try {
       scopesSrc = assertScopesFile(parent.scopesPath);
@@ -1035,7 +1415,7 @@ function adoptConsumerRepo(repoRoot, options) {
 function adoptFromResolvedConfig(config, options) {
   const repos = /* @__PURE__ */ new Set();
   for (const parent of config.parents) {
-    if (!existsSync7(parent.root)) {
+    if (!existsSync12(parent.root)) {
       console.warn(`adopt: skipping missing parent ${parent.root}`);
       continue;
     }
@@ -1054,60 +1434,32 @@ function adoptFromResolvedConfig(config, options) {
   );
 }
 
-// src/scan/config.ts
-import { existsSync as existsSync8, readFileSync as readFileSync7 } from "fs";
-import { dirname as dirname3, resolve as resolve5 } from "path";
-function loadOrgScanConfig(path) {
-  const raw = JSON.parse(readFileSync7(path, "utf8"));
-  if (!Array.isArray(raw.roots) || raw.roots.length === 0) {
-    throw new Error('scan config requires non-empty "roots" array');
-  }
-  return raw;
-}
-function resolveRootsFromConfig(configPath) {
-  const config = loadOrgScanConfig(configPath);
-  const base = dirname3(resolve5(configPath));
-  const depth = config.depth ?? 2;
-  const repoRoots = /* @__PURE__ */ new Set();
-  for (const root of config.roots) {
-    const abs = root.startsWith("~") ? resolve5(process.env.HOME ?? "", root.slice(1)) : resolve5(base, root);
-    if (!existsSync8(abs)) {
-      console.warn(`scan config: skipping missing root ${abs}`);
-      continue;
-    }
-    for (const repo of discoverGitRepos(abs, depth)) {
-      repoRoots.add(repo);
-    }
-  }
-  return { depth, repoRoots: [...repoRoots].sort() };
-}
-
 // src/workspace/load.ts
-import { existsSync as existsSync9, readFileSync as readFileSync8 } from "fs";
-import { join as join7 } from "path";
+import { existsSync as existsSync13, readFileSync as readFileSync10 } from "fs";
+import { join as join9 } from "path";
 function resolveConsumerWorkspacePath(repoRoot, env = process.env, explicit) {
   if (explicit) return explicit;
-  if (env.CONSUMER_WORKSPACE_PATH && existsSync9(env.CONSUMER_WORKSPACE_PATH)) {
+  if (env.CONSUMER_WORKSPACE_PATH && existsSync13(env.CONSUMER_WORKSPACE_PATH)) {
     return env.CONSUMER_WORKSPACE_PATH;
   }
   const pkg = readConsumerInstallConfig(repoRoot);
   const fromPkg = pkg.consumerInstall?.workspace;
   if (fromPkg) {
-    const abs = join7(repoRoot, fromPkg);
-    if (existsSync9(abs)) return abs;
+    const abs = join9(repoRoot, fromPkg);
+    if (existsSync13(abs)) return abs;
   }
   const candidates = [
-    join7(repoRoot, "consumer-workspace.json"),
-    join7(repoRoot, "tooling/consumer-workspace.json"),
-    join7(repoRoot, "config/consumer-workspace.json")
+    join9(repoRoot, "consumer-workspace.json"),
+    join9(repoRoot, "tooling/consumer-workspace.json"),
+    join9(repoRoot, "config/consumer-workspace.json")
   ];
   for (const path of candidates) {
-    if (existsSync9(path)) return path;
+    if (existsSync13(path)) return path;
   }
   return null;
 }
 function loadConsumerWorkspaceManifest(path) {
-  return JSON.parse(readFileSync8(path, "utf8"));
+  return JSON.parse(readFileSync10(path, "utf8"));
 }
 function deriveCheckoutsFromScopes(manifest) {
   const byId = /* @__PURE__ */ new Map();
@@ -1206,12 +1558,12 @@ function satisfiesVersion(actualRaw, rangeRaw) {
 }
 
 // src/workspace/runtime.ts
-import { existsSync as existsSync10, readFileSync as readFileSync9 } from "fs";
-import { join as join8 } from "path";
+import { existsSync as existsSync14, readFileSync as readFileSync11 } from "fs";
+import { join as join10 } from "path";
 function readPackageRuntimeHints(repoRoot) {
-  const pkgPath = join8(repoRoot, "package.json");
-  if (!existsSync10(pkgPath)) return {};
-  const pkg = JSON.parse(readFileSync9(pkgPath, "utf8"));
+  const pkgPath = join10(repoRoot, "package.json");
+  if (!existsSync14(pkgPath)) return {};
+  const pkg = JSON.parse(readFileSync11(pkgPath, "utf8"));
   const out = {};
   if (pkg.engines?.node) out.node = pkg.engines.node;
   if (pkg.packageManager) out.packageManager = pkg.packageManager;
@@ -1293,8 +1645,8 @@ function checkRuntime(config, probe) {
 
 // src/workspace/doctor.ts
 import { spawnSync as spawnSync2 } from "child_process";
-import { existsSync as existsSync11, mkdirSync as mkdirSync2 } from "fs";
-import { dirname as dirname4, resolve as resolve6 } from "path";
+import { existsSync as existsSync15, mkdirSync as mkdirSync2 } from "fs";
+import { dirname as dirname5, resolve as resolve10 } from "path";
 function defaultRunCommand(command, args, options) {
   return spawnSync2(command, args, {
     cwd: options.cwd,
@@ -1310,7 +1662,7 @@ function inspectCheckout(repoRoot, checkout, env = process.env) {
   const absolutePath = absoluteCheckoutPath(repoRoot, checkout, env);
   const required = checkout.required !== false;
   const marker = checkout.marker ?? "package.json";
-  if (!existsSync11(absolutePath)) {
+  if (!existsSync15(absolutePath)) {
     return {
       id: checkout.id,
       path: checkout.path,
@@ -1323,8 +1675,8 @@ function inspectCheckout(repoRoot, checkout, env = process.env) {
       message: `missing checkout at ${checkout.path}`
     };
   }
-  const markerPath = resolve6(absolutePath, marker);
-  if (!existsSync11(markerPath)) {
+  const markerPath = resolve10(absolutePath, marker);
+  if (!existsSync15(markerPath)) {
     return {
       id: checkout.id,
       path: checkout.path,
@@ -1357,10 +1709,10 @@ function cloneCheckout(repoRoot, checkout, env, run = defaultRunCommand) {
     };
   }
   const absolutePath = absoluteCheckoutPath(repoRoot, checkout, env);
-  if (existsSync11(absolutePath)) {
+  if (existsSync15(absolutePath)) {
     return { ok: true, detail: `${checkout.id}: already present` };
   }
-  mkdirSync2(dirname4(absolutePath), { recursive: true });
+  mkdirSync2(dirname5(absolutePath), { recursive: true });
   const args = ["clone"];
   if (checkout.ref) {
     args.push("--branch", checkout.ref, "--single-branch");
@@ -1433,7 +1785,7 @@ async function runProveSteps(repoRoot, prove, env, run) {
   return steps;
 }
 async function runDoctor(options = {}) {
-  const repoRoot = resolve6(options.repoRoot ?? process.cwd());
+  const repoRoot = resolve10(options.repoRoot ?? process.cwd());
   const env = { ...options.env ?? process.env };
   const run = options.runCommand ?? defaultRunCommand;
   const resolved = resolveWorkspaceForRepo(repoRoot, env, options.workspacePath);
@@ -1526,8 +1878,8 @@ function formatDoctorReport(report) {
 
 // src/workspace/desk.ts
 import { spawnSync as spawnSync3 } from "child_process";
-import { existsSync as existsSync12, mkdirSync as mkdirSync3, readFileSync as readFileSync10 } from "fs";
-import { dirname as dirname5, join as join9, resolve as resolve7 } from "path";
+import { existsSync as existsSync16, mkdirSync as mkdirSync3, readFileSync as readFileSync12 } from "fs";
+import { dirname as dirname6, join as join11, resolve as resolve11 } from "path";
 import { parse as parseYaml } from "yaml";
 function defaultRun(command, args, options) {
   return spawnSync3(command, args, {
@@ -1538,22 +1890,22 @@ function defaultRun(command, args, options) {
   });
 }
 function resolveDeskReposPath(deskRoot, env = process.env, explicit) {
-  if (explicit) return resolve7(explicit);
-  if (env.DESK_REPOS_PATH && existsSync12(env.DESK_REPOS_PATH)) {
+  if (explicit) return resolve11(explicit);
+  if (env.DESK_REPOS_PATH && existsSync16(env.DESK_REPOS_PATH)) {
     return env.DESK_REPOS_PATH;
   }
   const candidates = [
-    join9(deskRoot, "desk.repos.yaml"),
-    join9(deskRoot, "desk.repos.yml"),
-    join9(deskRoot, ".desk.repos.yaml")
+    join11(deskRoot, "desk.repos.yaml"),
+    join11(deskRoot, "desk.repos.yml"),
+    join11(deskRoot, ".desk.repos.yaml")
   ];
   for (const path of candidates) {
-    if (existsSync12(path)) return path;
+    if (existsSync16(path)) return path;
   }
   return null;
 }
 function loadDeskReposFile(path) {
-  const raw = parseYaml(readFileSync10(path, "utf8"));
+  const raw = parseYaml(readFileSync12(path, "utf8"));
   if (!raw || typeof raw !== "object" || !raw.repositories) {
     throw new Error(`desk file missing repositories: map (${path})`);
   }
@@ -1563,7 +1915,7 @@ function listDeskRepos(file) {
   return Object.entries(file.repositories).map(([path, entry]) => ({ path, entry })).sort((a, b) => a.path.localeCompare(b.path));
 }
 function inspectDeskRepo(deskRoot, relPath, entry) {
-  const absolutePath = resolve7(deskRoot, relPath);
+  const absolutePath = resolve11(deskRoot, relPath);
   if (entry.type && entry.type !== "git") {
     return {
       path: relPath,
@@ -1574,7 +1926,7 @@ function inspectDeskRepo(deskRoot, relPath, entry) {
       message: `unsupported type ${entry.type} (only git)`
     };
   }
-  if (!existsSync12(absolutePath)) {
+  if (!existsSync16(absolutePath)) {
     return {
       path: relPath,
       absolutePath,
@@ -1584,7 +1936,7 @@ function inspectDeskRepo(deskRoot, relPath, entry) {
       message: "missing"
     };
   }
-  if (!existsSync12(join9(absolutePath, ".git"))) {
+  if (!existsSync16(join11(absolutePath, ".git"))) {
     return {
       path: relPath,
       absolutePath,
@@ -1604,13 +1956,13 @@ function inspectDeskRepo(deskRoot, relPath, entry) {
   };
 }
 function cloneGit(absolutePath, entry, env, run) {
-  mkdirSync3(dirname5(absolutePath), { recursive: true });
+  mkdirSync3(dirname6(absolutePath), { recursive: true });
   const args = ["clone"];
   if (entry.version) {
     args.push("--branch", entry.version, "--single-branch");
   }
   args.push(entry.url, absolutePath);
-  const result = run("git", args, { cwd: dirname5(absolutePath), env });
+  const result = run("git", args, { cwd: dirname6(absolutePath), env });
   if (result.status !== 0) {
     return {
       ok: false,
@@ -1646,7 +1998,7 @@ function updateGit(absolutePath, entry, env, run) {
   return { ok: true, detail: `checked out ${entry.version}` };
 }
 function syncDesk(options = {}) {
-  const deskRoot = resolve7(options.deskRoot ?? process.cwd());
+  const deskRoot = resolve11(options.deskRoot ?? process.cwd());
   const env = options.env ?? process.env;
   const run = options.runCommand ?? defaultRun;
   const doClone = options.clone !== false;
@@ -1764,19 +2116,36 @@ export {
   FOOTHOLD_DEPENDENCY_DEFAULT,
   resolveAdoptConfigEnv,
   resolveScanConfigEnv,
+  resolveDepsPolicyEnv,
   scanTextContent,
   scanRepoForLeaks,
   discoverGitRepos,
   scanManyRepos,
   formatScanReport,
+  loadOrgScanConfig,
+  resolveRootsFromConfig,
+  findDeskFootholdDir,
+  resolveDeskRepoRoots,
+  auditRepoConfigShadowing,
+  formatConfigShadowReport,
+  runConfigAudit,
+  POLICY_BLOCKS,
+  listPackageJsonPaths,
+  planAlignPackageJson,
+  applyAlignPackageJson,
+  alignRepo,
+  alignManyRepos,
+  formatDepAlignReport,
+  loadDependencyPolicyManifest,
+  loadDependencyPolicyForRepo,
+  exampleDependencyPolicyPath,
+  runDepsSync,
   loadAdoptConfig,
   resolveAdoptConfig,
   resolveAdoptParent,
   findParentForRepo,
   adoptConsumerRepo,
   adoptFromResolvedConfig,
-  loadOrgScanConfig,
-  resolveRootsFromConfig,
   resolveConsumerWorkspacePath,
   loadConsumerWorkspaceManifest,
   deriveCheckoutsFromScopes,

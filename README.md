@@ -23,7 +23,7 @@ In each product repo:
     "postinstall": "foothold consumer-install"
   },
   "devDependencies": {
-    "foothold": ">=0.0.6"
+    "foothold": ">=0.0.7"
   }
 }
 ```
@@ -40,6 +40,8 @@ Keep semver in `package.json`, then `foothold install`. Optional desk clone map:
 | `foothold consumer-install` | Postinstall links when a checkout is present |
 | `foothold doctor` | Check desk layout |
 | `foothold scan` | Find leaked tokens in git |
+| `foothold deps sync` | Align deps from desk `dependency-policy.json` (walk-up; no per-repo policy) |
+| `foothold config audit` | Flag redundant per-repo `consumer-scopes.json` / `consumerInstall` |
 | `foothold adopt --config …` | Wire foothold into many repos |
 
 Optional: `foothold/vite` (peer `@westlane/vite-resolver`).

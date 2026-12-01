@@ -1,7 +1,7 @@
 // src/config/paths.ts
 import { existsSync, readFileSync } from "fs";
 import { homedir } from "os";
-import { dirname, join } from "path";
+import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 function packageRootDir() {
   let dir = dirname(fileURLToPath(import.meta.url));
@@ -24,6 +24,74 @@ function bundledExampleNpmrcPath() {
 }
 function bundledExampleYarnrcPath() {
   return join(packageRootDir(), "defaults/consumer.yarnrc.example.yml");
+}
+function bundledExampleDependencyPolicyPath() {
+  return join(packageRootDir(), "defaults/dependency-policy.example.json");
+}
+function deskDependencyPolicyCandidates(repoRoot, maxLevels = 8) {
+  const found = [];
+  let dir = repoRoot;
+  for (let i = 0; i < maxLevels; i++) {
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+    for (const rel of [
+      ".github/foothold/dependency-policy.json",
+      "foothold/dependency-policy.json"
+    ]) {
+      const candidate = join(dir, rel);
+      if (existsSync(candidate)) found.push(candidate);
+    }
+  }
+  return found;
+}
+function resolveOrgScanConfigPath(repoRoot, env = process.env, explicit) {
+  if (explicit) return resolve(repoRoot, explicit);
+  const fromEnv = env.FOOTHOLD_SCAN_CONFIG;
+  if (fromEnv && existsSync(fromEnv)) return fromEnv;
+  let dir = resolve(repoRoot);
+  for (let i = 0; i < 12; i++) {
+    for (const rel of [".github/foothold/org-scan.json", "foothold/org-scan.json"]) {
+      const candidate = join(dir, rel);
+      if (existsSync(candidate)) return candidate;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  const repoCandidates = [
+    join(repoRoot, "org-scan.json"),
+    join(repoRoot, "tooling/org-scan.json")
+  ];
+  for (const path of repoCandidates) {
+    if (existsSync(path)) return path;
+  }
+  return null;
+}
+function resolveDependencyPolicyPath(repoRoot, env = process.env, explicit) {
+  if (explicit) return explicit;
+  const fromEnv = env.FOOTHOLD_DEPS_POLICY_PATH;
+  if (fromEnv && existsSync(fromEnv)) return fromEnv;
+  for (const path of deskDependencyPolicyCandidates(repoRoot)) {
+    return path;
+  }
+  const xdgHome = env.XDG_CONFIG_HOME ?? join(env.HOME ?? homedir(), ".config");
+  const userCandidates = [
+    join(xdgHome, "foothold", "dependency-policy.json"),
+    join(env.HOME ?? homedir(), ".foothold", "dependency-policy.json")
+  ];
+  for (const path of userCandidates) {
+    if (existsSync(path)) return path;
+  }
+  const repoCandidates = [
+    join(repoRoot, "dependency-policy.json"),
+    join(repoRoot, "tooling/dependency-policy.json"),
+    join(repoRoot, "config/dependency-policy.json")
+  ];
+  for (const path of repoCandidates) {
+    if (existsSync(path)) return path;
+  }
+  return null;
 }
 function readConsumerInstallConfig(repoRoot) {
   const pkgPath = join(repoRoot, "package.json");
@@ -127,19 +195,19 @@ function resolveYarnrcTemplatePath(repoRoot, env = process.env, explicit) {
 
 // src/discovery/paths.ts
 import { existsSync as existsSync2, readdirSync, readFileSync as readFileSync2 } from "fs";
-import { basename, join as join2, resolve } from "path";
+import { basename, join as join2, resolve as resolve2 } from "path";
 function parseScopedPackageName(packageName) {
   const match = packageName.match(/^@([^/]+)\/([^/]+)$/);
   if (!match) return null;
   return { scope: `@${match[1]}`, shortName: match[2] };
 }
 function consumerOrgFolderName(repoRoot) {
-  return basename(resolve(repoRoot, ".."));
+  return basename(resolve2(repoRoot, ".."));
 }
 function findOrgFolder(repoRoot, scopeFolder, maxDepth = 6) {
-  let dir = resolve(repoRoot);
+  let dir = resolve2(repoRoot);
   for (let i = 0; i < maxDepth; i++) {
-    const parent = resolve(dir, "..");
+    const parent = resolve2(dir, "..");
     if (basename(parent) === scopeFolder) return parent;
     if (parent === dir) break;
     dir = parent;
@@ -178,7 +246,7 @@ function resolvePackageRootFromOrgLayout(repoRoot, packageName) {
   const scopeFolder = parsed.scope.slice(1);
   const { shortName } = parsed;
   const directSibling = resolveNamedPackageInCheckout(
-    resolve(repoRoot, "..", shortName),
+    resolve2(repoRoot, "..", shortName),
     packageName
   );
   if (directSibling) return directSibling;
@@ -187,12 +255,12 @@ function resolvePackageRootFromOrgLayout(repoRoot, packageName) {
     const hit = resolveNamedPackageInCheckout(join2(orgFolder, shortName), packageName);
     if (hit) return hit;
   }
-  const crossOrg = resolve(repoRoot, "../..", scopeFolder, shortName);
+  const crossOrg = resolve2(repoRoot, "../..", scopeFolder, shortName);
   return resolveNamedPackageInCheckout(crossOrg, packageName);
 }
 function resolveRootFromEnv(env, key, defaultRel, repoRoot) {
-  if (key && env[key]) return resolve(env[key]);
-  return resolve(repoRoot, defaultRel);
+  if (key && env[key]) return resolve2(env[key]);
+  return resolve2(repoRoot, defaultRel);
 }
 
 // src/discovery/manifest.ts
@@ -298,6 +366,10 @@ function manifestOrEmpty(manifest) {
 export {
   packageRootDir,
   bundledExampleManifestPath,
+  bundledExampleDependencyPolicyPath,
+  deskDependencyPolicyCandidates,
+  resolveOrgScanConfigPath,
+  resolveDependencyPolicyPath,
   readConsumerInstallConfig,
   userConsumerScopesCandidates,
   deskConsumerScopesCandidates,
