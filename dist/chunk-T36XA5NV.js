@@ -44,8 +44,8 @@ var CI_CANDIDATES = [
   "NODE_AUTH_TOKEN",
   "NPM_TOKEN",
   "GH_PAT",
-  "TRUSTBASE_CI_GH_PAT",
-  "TRUSTBASE_CI_NPM_TOKEN"
+  "PLATFORM_CI_GH_PAT",
+  "PLATFORM_CI_NPM_TOKEN"
 ];
 function readGitHubPackagesToken(env = process.env) {
   const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === "1";
