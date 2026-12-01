@@ -1,0 +1,73 @@
+{
+  "name": "firstboot",
+  "version": "1.0.0",
+  "description": "First-boot desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "yarn@4.9.2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/my-org/firstboot.git"
+  },
+  "bin": {
+    "consumer-install": "./dist/bin/consumer-install.js",
+    "firstboot": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite/index.d.ts",
+      "import": "./dist/vite/index.js"
+    },
+    "./defaults/consumer-scopes.example.json": "./defaults/consumer-scopes.example.json",
+    "./defaults/consumer.npmrc.example": "./defaults/consumer.npmrc.example",
+    "./defaults/consumer.yarnrc.example.yml": "./defaults/consumer.yarnrc.example.yml",
+    "./defaults/org-scan.example.json": "./defaults/org-scan.example.json",
+    "./defaults/adopt.example.json": "./defaults/adopt.example.json",
+    "./defaults/consumer-workspace.example.json": "./defaults/consumer-workspace.example.json",
+    "./defaults/desk.repos.example.yaml": "./defaults/desk.repos.example.yaml",
+    "./defaults/consumer.npmrc.template": "./defaults/consumer.npmrc.template"
+  },
+  "files": [
+    "dist",
+    "defaults",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup src/cli.ts src/bin/consumer-install.ts src/index.ts src/vite/index.ts --format esm --dts --clean",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "npm run typecheck && npm run test && npm run build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dependencies": {
+    "yaml": "^2.9.0"
+  },
+  "peerDependencies": {
+    "@westlane/vite-resolver": ">=0.1.6",
+    "vite": ">=5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@westlane/vite-resolver": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@westlane/vite-resolver": "file:../../westlane/vite-resolver",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.0.0",
+    "vitest": "^4.0.0"
+  }
+}
