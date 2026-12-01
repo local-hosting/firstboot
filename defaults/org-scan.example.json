@@ -1,5 +1,5 @@
 {
-  "_doc": "Copy to a local org-scan.json (or set FIRSTBOOT_SCAN_CONFIG). Paths are relative to this file unless absolute or ~/…",
+  "_doc": "Copy to a local org-scan.json (or set FOOTHOLD_SCAN_CONFIG). Paths are relative to this file unless absolute or ~/…",
   "depth": 2,
   "roots": [
     "~/Documents/GitHub/my-org"

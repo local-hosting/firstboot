@@ -9,13 +9,24 @@ export {
   resolveNpmrcTemplatePath,
   resolveYarnrcTemplatePath,
   bundledExampleManifestPath,
+  userConsumerScopesCandidates,
 } from './config/paths.js'
 export { applyEnsureToProcess, ensureGitHubPackagesAuth } from './auth/ensure.js'
+export {
+  createEphemeralRegistryAuth,
+  type EphemeralRegistryAuth,
+} from './auth/ephemeral.js'
 export { probeGitHubPackages, type ProbeResult } from './auth/probe.js'
 export { normalizeToken, readGitHubPackagesToken } from './auth/token.js'
 export {
+  resolveAdoptConfigEnv,
+  resolveScanConfigEnv,
+} from './config/env-names.js'
+export {
   consumerOrgFolderName,
+  findOrgFolder,
   parseScopedPackageName,
+  resolveNamedPackageInCheckout,
   resolvePackageRootFromOrgLayout,
 } from './discovery/paths.js'
 export {
@@ -29,6 +40,15 @@ export {
   scopePatternFromManifest,
 } from './discovery/manifest.js'
 export { runConsumerInstall, type ConsumerInstallOptions } from './install/consumer-install.js'
+export {
+  applySiblingPortals,
+  planSiblingPortals,
+  resolveSiblingForInstall,
+  runFootholdInstall,
+  type FootholdInstallOptions,
+  type FootholdInstallResult,
+  type SiblingPortalPlan,
+} from './install/foothold-install.js'
 export type { LeakFinding, LeakRuleId, LeakScanSummary } from './types/leak-scan.js'
 export {
   discoverGitRepos,

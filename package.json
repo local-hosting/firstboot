@@ -1,6 +1,6 @@
 {
   "name": "foothold",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "description": "Desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,9 @@
     "type": "git",
     "url": "git+https://github.com/westlane/foothold.git"
   },
-  "bin": "./dist/cli.js",
+  "bin": {
+    "foothold": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

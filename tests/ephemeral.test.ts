@@ -1,0 +1,45 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { createEphemeralRegistryAuth } from '../src/auth/ephemeral.js'
+import {
+  resolveAdoptConfigEnv,
+  resolveScanConfigEnv,
+} from '../src/config/env-names.js'
+
+describe('createEphemeralRegistryAuth', () => {
+  it('writes literal tokens under a temp dir without touching the repo', () => {
+    const root = mkdtempSync(join(tmpdir(), 'foothold-eph-'))
+    writeFileSync(
+      join(root, 'consumer-scopes.json'),
+      JSON.stringify({
+        scopes: {
+          '@accord-labs': { registry: 'https://npm.pkg.github.com' },
+        },
+      }),
+    )
+    writeFileSync(join(root, '.yarnrc.yml'), 'nodeLinker: node-modules\n')
+
+    const auth = createEphemeralRegistryAuth(root, 'test-token-value')
+    expect(auth.dir.startsWith(tmpdir())).toBe(true)
+    expect(auth.env.NPM_CONFIG_USERCONFIG).toBe(auth.npmrcPath)
+    expect(auth.env.YARN_RC_FILENAME).toBe(auth.yarnrcPath)
+    expect(readFileSync(auth.npmrcPath, 'utf8')).toContain('test-token-value')
+    expect(readFileSync(auth.npmrcPath, 'utf8')).not.toContain('${NODE_AUTH_TOKEN}')
+    expect(readFileSync(join(root, '.yarnrc.yml'), 'utf8')).toBe('nodeLinker: node-modules\n')
+  })
+})
+
+describe('env names', () => {
+  it('reads FOOTHOLD_* only', () => {
+    expect(resolveAdoptConfigEnv({ FOOTHOLD_ADOPT_CONFIG: '/adopt.json' })).toBe(
+      '/adopt.json',
+    )
+    expect(resolveScanConfigEnv({ FOOTHOLD_SCAN_CONFIG: '/scan.json' })).toBe(
+      '/scan.json',
+    )
+    expect(resolveAdoptConfigEnv({})).toBeUndefined()
+    expect(resolveScanConfigEnv({})).toBeUndefined()
+  })
+})
