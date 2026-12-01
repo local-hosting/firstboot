@@ -11,9 +11,6 @@
     },
     "@westlane": {
       "registry": "https://npm.pkg.github.com"
-    },
-    "@platform": {
-      "registry": "https://npm.pkg.github.com"
     }
   }
 }

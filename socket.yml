@@ -1,0 +1,15 @@
+# Socket GitHub App config — https://docs.socket.dev/docs/socket-yml
+# Scans run via the installed app (PR comments + check runs). Do not add socketcli
+# workflow in parallel on the same repo.
+version: 2
+
+triggerPaths:
+  - package.json
+  - yarn.lock
+  - ".yarnrc.yml"
+  - socket.yml
+  - src/**
+
+githubApp:
+  enabled: true
+  dependencyOverviewEnabled: true

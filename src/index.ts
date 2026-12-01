@@ -4,12 +4,24 @@ export type {
   PackageOverrideConfig,
   ScopeConfig,
 } from './types/consumer-scopes.js'
+export { formatConfigShadowReport, runConfigAudit } from './config/audit.js'
+export type { ConfigAuditReport } from './config/audit.js'
 export {
-  deskConsumerScopesCandidates,
-  resolveConsumerScopesPath,
-  resolveNpmrcTemplatePath,
-  resolveYarnrcTemplatePath,
+  auditRepoConfigShadowing,
+  findDeskFootholdDir,
+  resolveDeskRepoRoots,
+} from './config/desk.js'
+export type { ConfigShadowReport } from './config/desk.js'
+export {
+  bundledExampleDependencyPolicyPath,
   bundledExampleManifestPath,
+  deskConsumerScopesCandidates,
+  deskDependencyPolicyCandidates,
+  resolveConsumerScopesPath,
+  resolveDependencyPolicyPath,
+  resolveNpmrcTemplatePath,
+  resolveOrgScanConfigPath,
+  resolveYarnrcTemplatePath,
   userConsumerScopesCandidates,
 } from './config/paths.js'
 export { applyEnsureToProcess, ensureGitHubPackagesAuth } from './auth/ensure.js'
@@ -21,8 +33,31 @@ export { probeGitHubPackages, type ProbeResult } from './auth/probe.js'
 export { normalizeToken, readGitHubPackagesToken } from './auth/token.js'
 export {
   resolveAdoptConfigEnv,
+  resolveDepsPolicyEnv,
   resolveScanConfigEnv,
 } from './config/env-names.js'
+export {
+  alignManyRepos,
+  alignRepo,
+  formatDepAlignReport,
+  listPackageJsonPaths,
+  planAlignPackageJson,
+  applyAlignPackageJson,
+} from './deps/align.js'
+export {
+  exampleDependencyPolicyPath,
+  loadDependencyPolicyForRepo,
+  loadDependencyPolicyManifest,
+} from './deps/policy.js'
+export { runDepsSync, type DepsSyncOptions } from './deps/sync.js'
+export type {
+  DepAlignChange,
+  DepAlignReport,
+  DepAlignRepoReport,
+  DependencyPolicyManifest,
+  PolicyBlock,
+} from './types/dependency-policy.js'
+export { POLICY_BLOCKS } from './types/dependency-policy.js'
 export {
   consumerOrgFolderName,
   findOrgFolder,

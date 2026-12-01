@@ -27,7 +27,10 @@ export function isSecretDetectorContext(line: string): boolean {
     line.includes('=~') ||
     line.includes('grep -E') ||
     line.includes('guard-staged-secrets') ||
-    /\/\/npm\\\.pkg/.test(line)
+    /\/\/npm\\\.pkg/.test(line) ||
+    // Detector / parser source: regex or replace templates, not committed secrets.
+    /\.match\s*\(/.test(line) ||
+    /\.replace\s*\([^)]*:_authToken=/.test(line)
   )
 }
 
