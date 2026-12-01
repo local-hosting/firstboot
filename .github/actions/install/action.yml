@@ -16,7 +16,7 @@ inputs:
     required: false
     default: '.'
   token:
-    description: Optional packages token; defaults to github.token
+    description: Packages token (org PAT with read:packages). Prefer secrets.LOCAL_HOSTING_REPO_TOKEN; defaults to github.token
     required: false
     default: ''
 runs:
