@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { FOOTHOLD_DEPENDENCY_DEFAULT } from '../config/dependency-default.js'
 import type { AdoptConfig, AdoptParentConfig } from '../types/adopt-config.js'
 
 export type ResolvedAdoptParent = {
@@ -42,7 +43,7 @@ export function resolveAdoptConfig(configPath: string): ResolvedAdoptConfig {
 
   return {
     depth: config.depth ?? 2,
-    dependency: config.dependency ?? '^0.0.1',
+    dependency: config.dependency ?? FOOTHOLD_DEPENDENCY_DEFAULT,
     parents,
   }
 }

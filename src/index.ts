@@ -11,11 +11,21 @@ export {
   bundledExampleManifestPath,
 } from './config/paths.js'
 export { applyEnsureToProcess, ensureGitHubPackagesAuth } from './auth/ensure.js'
+export {
+  createEphemeralRegistryAuth,
+  type EphemeralRegistryAuth,
+} from './auth/ephemeral.js'
 export { probeGitHubPackages, type ProbeResult } from './auth/probe.js'
 export { normalizeToken, readGitHubPackagesToken } from './auth/token.js'
 export {
+  resolveAdoptConfigEnv,
+  resolveScanConfigEnv,
+} from './config/env-names.js'
+export {
   consumerOrgFolderName,
+  findOrgFolder,
   parseScopedPackageName,
+  resolveNamedPackageInCheckout,
   resolvePackageRootFromOrgLayout,
 } from './discovery/paths.js'
 export {

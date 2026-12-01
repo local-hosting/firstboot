@@ -1,9 +1,15 @@
 #!/usr/bin/env node
-import { applyEnsureToProcess, ensureGitHubPackagesAuth } from './auth/ensure.js'
+import { applyEnsureToProcess } from './auth/ensure.js'
+import { createEphemeralRegistryAuth } from './auth/ephemeral.js'
 import { probeGitHubPackages } from './auth/probe.js'
 import { readGitHubPackagesToken } from './auth/token.js'
 import { runConsumerInstall } from './install/consumer-install.js'
 import { writeConsumerRegistryFiles } from './npmrc/templates.js'
+import { FOOTHOLD_DEPENDENCY_DEFAULT } from './config/dependency-default.js'
+import {
+  resolveAdoptConfigEnv,
+  resolveScanConfigEnv,
+} from './config/env-names.js'
 import { bundledExampleManifestPath, packageRootDir } from './config/paths.js'
 import { copyFileSync } from 'node:fs'
 import { readFileSync, existsSync } from 'node:fs'
@@ -47,6 +53,7 @@ async function main(): Promise<void> {
   foothold write [--literal] [--check] [--dry-run] [--cwd path] [--template npmrc]
   foothold probe [--cwd path]
   foothold consumer-install [--cwd path]
+  foothold run [--literal-auth] [--cwd path] -- <command> [args...]
   foothold init [--cwd path] [--copy-examples]
   foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--staged] [--json]
   foothold adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
@@ -60,10 +67,7 @@ async function main(): Promise<void> {
 
   switch (command) {
     case 'ensure': {
-      if (flag('--export')) {
-        applyEnsureToProcess()
-      }
-      const result = ensureGitHubPackagesAuth()
+      const result = applyEnsureToProcess()
       if (!result.ok) {
         console.error(`❌ ${result.message}`)
         process.exit(1)
@@ -127,20 +131,35 @@ async function main(): Promise<void> {
     case 'run': {
       const dash = argv.indexOf('--')
       if (dash === -1 || dash + 1 >= argv.length) {
-        console.error('usage: foothold run -- <command> [args...]')
+        console.error('usage: foothold run [--literal-auth] [--cwd path] -- <command> [args...]')
         process.exit(1)
       }
-      applyEnsureToProcess()
+      const ensured = applyEnsureToProcess()
+      if (!ensured.ok || !ensured.token) {
+        console.error(`❌ ${ensured.message ?? 'GitHub Packages auth required'}`)
+        process.exit(1)
+      }
+      const childEnv: NodeJS.ProcessEnv = { ...process.env }
+      if (flag('--literal-auth')) {
+        try {
+          const ephemeral = createEphemeralRegistryAuth(repoRoot(), ensured.token)
+          Object.assign(childEnv, ephemeral.env)
+        } catch (err) {
+          console.error(`❌ literal-auth: ${err instanceof Error ? err.message : err}`)
+          process.exit(1)
+        }
+      }
       const cmd = argv.slice(dash + 1)
       const { spawnSync } = await import('node:child_process')
-      const r = spawnSync(cmd[0]!, cmd.slice(1), { stdio: 'inherit', shell: false, env: process.env })
+      const r = spawnSync(cmd[0]!, cmd.slice(1), {
+        stdio: 'inherit',
+        shell: false,
+        env: childEnv,
+      })
       process.exit(r.status ?? 1)
     }
     case 'adopt': {
-      const configPath =
-        option('--config') ??
-        process.env.FIRSTBOOT_ADOPT_CONFIG ??
-        process.env.DEV_REGISTRY_ADOPT_CONFIG
+      const configPath = option('--config') ?? resolveAdoptConfigEnv()
       const depthRaw = option('--depth')
       const depth = depthRaw ? Number.parseInt(depthRaw, 10) : 2
       const dependencyFlag = option('--dependency')
@@ -169,14 +188,14 @@ async function main(): Promise<void> {
         }
         if (parents.length === 0) {
           console.error(
-            'adopt requires --config <file> (or FIRSTBOOT_ADOPT_CONFIG) or --parent dir [--scopes file]',
+            'adopt requires --config <file> (or FOOTHOLD_ADOPT_CONFIG) or --parent dir [--scopes file]',
           )
           process.exit(1)
         }
         const base = process.cwd()
         resolved = {
           depth: Number.isFinite(depth) ? depth : 2,
-          dependency: dependencyFlag ?? '^0.0.1',
+          dependency: dependencyFlag ?? FOOTHOLD_DEPENDENCY_DEFAULT,
           parents: parents.map((p) => resolveAdoptParent(p, base)),
         }
       }
@@ -210,10 +229,7 @@ async function main(): Promise<void> {
     case 'scan': {
       const staged = flag('--staged')
       const parent = option('--parent')
-      const configPath =
-        option('--config') ??
-        process.env.FIRSTBOOT_SCAN_CONFIG ??
-        process.env.DEV_REGISTRY_SCAN_CONFIG
+      const configPath = option('--config') ?? resolveScanConfigEnv()
       const depthRaw = option('--depth')
       const depth = depthRaw ? Number.parseInt(depthRaw, 10) : 1
       let roots: string[]
@@ -281,7 +297,7 @@ async function main(): Promise<void> {
       pkg.devDependencies ??= {}
       delete pkg.devDependencies['@westlane/dev-registry']
       if (!pkg.devDependencies['foothold']) {
-        pkg.devDependencies['foothold'] = '^0.0.1'
+        pkg.devDependencies['foothold'] = FOOTHOLD_DEPENDENCY_DEFAULT
       }
       const { writeFileSync } = await import('node:fs')
       writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
