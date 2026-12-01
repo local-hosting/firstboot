@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -29,7 +29,7 @@ describe('adopt config', () => {
     expect(parent?.root).toBe(join(base, 'org'))
   })
 
-  it('writes semver dependency and copies scopes from parent config', () => {
+  it('writes semver dependency without copying scopes (desk-above-repos)', () => {
     const base = mkdtempSync(join(tmpdir(), 'foothold-adopt-repo-'))
     const scopes = join(base, 'scopes.json')
     writeFileSync(scopes, '{"probePackages":[],"scopes":{}}')
@@ -46,10 +46,29 @@ describe('adopt config', () => {
     const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as {
       devDependencies: Record<string, string>
       scripts: Record<string, string>
+      consumerInstall?: unknown
     }
     expect(pkg.devDependencies['foothold']).toBe('^0.0.1')
     expect(pkg.scripts.postinstall).toBe('foothold consumer-install')
     expect(pkg.scripts['deps:install']).toBe('foothold install')
+    expect(pkg.consumerInstall).toBeUndefined()
+    expect(existsSync(join(repo, 'consumer-scopes.json'))).toBe(false)
+  })
+
+  it('copyScopes: true still copies parent scopes when requested', () => {
+    const base = mkdtempSync(join(tmpdir(), 'foothold-adopt-copy-'))
+    const scopes = join(base, 'scopes.json')
+    writeFileSync(scopes, '{"probePackages":[],"scopes":{}}')
+    const repo = join(base, 'org', 'app')
+    mkdirSync(repo, { recursive: true })
+    writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'app', scripts: {} }))
+
+    const result = adoptConsumerRepo(repo, {
+      dependency: '^0.0.1',
+      parents: [{ root: join(base, 'org'), scopesPath: scopes }],
+      copyScopes: true,
+    })
+    expect(result.status).toBe('adopted')
     expect(JSON.parse(readFileSync(join(repo, 'consumer-scopes.json'), 'utf8'))).toEqual({
       probePackages: [],
       scopes: {},

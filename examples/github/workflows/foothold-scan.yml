@@ -1,0 +1,25 @@
+# Example consumer workflow — copy into .github/workflows/ (or call the composite action).
+# Pin the action ref to a foothold tag/SHA. Does not need NODE_AUTH_TOKEN.
+name: foothold-scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Prefer the composite action from this repo:
+      - uses: westlane/foothold/.github/actions/scan@v0.0.3
+      # Or inline:
+      # - run: npx --yes foothold@0.0.3 scan
+
+      # Multi-repo desk (optional) — commit an org-scan.json and pass it:
+      # - uses: westlane/foothold/.github/actions/scan@v0.0.3
+      #   with:
+      #     config: org-scan.json

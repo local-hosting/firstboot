@@ -66,7 +66,31 @@ export function userConsumerScopesCandidates(
 }
 
 /**
- * Resolve scopes: explicit → env → repo → user config.
+ * Walk parents of `repoRoot` for desk layouts:
+ *   <desk>/.github/foothold/consumer-scopes.json
+ *   <desk>/foothold/consumer-scopes.json
+ */
+export function deskConsumerScopesCandidates(
+  repoRoot: string,
+  maxLevels = 8,
+): string[] {
+  const found: string[] = []
+  let dir = repoRoot
+  for (let i = 0; i < maxLevels; i++) {
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+    for (const rel of ['.github/foothold/consumer-scopes.json', 'foothold/consumer-scopes.json']) {
+      const candidate = join(dir, rel)
+      if (existsSync(candidate)) found.push(candidate)
+    }
+  }
+  return found
+}
+
+/**
+ * Resolve scopes: explicit → env → walk-up desk → user XDG → package.json → repo override.
+ * Desk/org state lives above repos; a repo file is only a rare override.
  * Org-folder sibling linking works without a scopes file; scopes are for
  * registry auth, monorepos, and package overrides.
  */
@@ -81,6 +105,14 @@ export function resolveConsumerScopesPath(
     return fromEnv
   }
 
+  for (const path of deskConsumerScopesCandidates(repoRoot)) {
+    return path
+  }
+
+  for (const path of userConsumerScopesCandidates(env)) {
+    if (existsSync(path)) return path
+  }
+
   const pkg = readConsumerInstallConfig(repoRoot)
   const fromPkg =
     pkg.consumerInstall?.manifest ?? pkg.devRegistry?.manifest
@@ -89,13 +121,12 @@ export function resolveConsumerScopesPath(
     if (existsSync(abs)) return abs
   }
 
-  const candidates = [
+  const repoCandidates = [
     join(repoRoot, 'consumer-scopes.json'),
     join(repoRoot, 'tooling/consumer-scopes.json'),
     join(repoRoot, 'config/consumer-scopes.json'),
-    ...userConsumerScopesCandidates(env),
   ]
-  for (const path of candidates) {
+  for (const path of repoCandidates) {
     if (existsSync(path)) return path
   }
 

@@ -1,0 +1,18 @@
+# Dogfood the composite action against this repo.
+name: foothold-scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/scan
+        with:
+          foothold-version: '0.0.3'

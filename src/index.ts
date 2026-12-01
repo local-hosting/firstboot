@@ -5,6 +5,7 @@ export type {
   ScopeConfig,
 } from './types/consumer-scopes.js'
 export {
+  deskConsumerScopesCandidates,
   resolveConsumerScopesPath,
   resolveNpmrcTemplatePath,
   resolveYarnrcTemplatePath,
