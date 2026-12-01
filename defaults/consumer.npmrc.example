@@ -1,0 +1,4 @@
+# Copy to consumer.npmrc.template (or .npmrc) in your repo — list only scopes you use.
+# @my-org:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+registry=https://registry.npmjs.org/

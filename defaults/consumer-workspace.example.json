@@ -1,0 +1,26 @@
+{
+  "_doc": "Copy to consumer-workspace.json. Paths should match desk.repos.yaml + consumer-scopes defaultRoot. Prefer desk sync for the clone tree; doctor verifies runtime + siblings.",
+  "runtime": {
+    "node": ">=24.0.0",
+    "packageManager": "yarn@4.9.2",
+    "os": ["darwin", "linux"],
+    "arch": ["arm64", "x64"]
+  },
+  "checkouts": [
+    {
+      "id": "platform-monorepo",
+      "path": "../platform-monorepo",
+      "repo": "https://github.com/my-org/platform-monorepo.git",
+      "ref": "main",
+      "marker": "package.json",
+      "required": true
+    }
+  ],
+  "prove": {
+    "ensure": true,
+    "writeCheck": true,
+    "probe": true,
+    "install": false,
+    "scripts": ["typecheck"]
+  }
+}

@@ -1,0 +1,15 @@
+# vcstool-compatible desk layout.
+# Share this file; developers run from the parent folder (e.g. ~/Documents/GitHub):
+#   foothold desk sync --file desk.repos.yaml
+# Or: vcs import < desk.repos.yaml
+#
+# Keys are on-disk paths relative to the desk root.
+repositories:
+  my-org/platform-monorepo:
+    type: git
+    url: https://github.com/my-org/platform-monorepo.git
+    version: main
+  my-org/app:
+    type: git
+    url: https://github.com/my-org/app.git
+    version: main

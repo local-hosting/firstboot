@@ -1,0 +1,51 @@
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { describe, expect, it } from 'vitest'
+import { scanRepoForLeaks, scanTextContent } from '../src/scan/leaks.js'
+
+describe('scanTextContent', () => {
+  it('allows placeholder _authToken', () => {
+    const lines = [
+      '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}',
+      '//npm.pkg.github.com/:_authToken=${NPM_TOKEN:-}',
+      '//npm.pkg.github.com/:_authToken=YOUR_GITHUB_TOKEN',
+      'NODE_AUTH_TOKEN=${{ secrets.GH_PAT }}',
+    ]
+    for (const line of lines) {
+      expect(scanTextContent('/repo', '.npmrc', line)).toEqual([])
+    }
+  })
+
+  it('flags literal github npm auth and PAT patterns', () => {
+    const findings = scanTextContent(
+      '/repo',
+      '.npmrc',
+      '//npm.pkg.github.com/:_authToken=gho_abcdefghijklmnopqrstuvwxyz123456',
+    )
+    expect(findings.some((f) => f.rule === 'literal-npm-github-auth')).toBe(true)
+
+    const pat = scanTextContent('/repo', 'leak.txt', 'token=ghp_abcdefghijklmnopqrstuvwxyz123456')
+    expect(pat.some((f) => f.rule === 'github-pat')).toBe(true)
+  })
+})
+
+describe('scanRepoForLeaks', () => {
+  it('scans tracked-style paths when no git', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dr-scan-'))
+    writeFileSync(
+      join(root, '.npmrc'),
+      '@foo:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${NPM_TOKEN}\n',
+    )
+    const summary = scanRepoForLeaks({ repoRoot: root, paths: ['.npmrc'] })
+    expect(summary.findings).toEqual([])
+  })
+
+  it('flags literal token in .npmrc on disk', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dr-scan-'))
+    mkdirSync(root, { recursive: true })
+    writeFileSync(join(root, '.npmrc'), '//npm.pkg.github.com/:_authToken=gho_abcdefghij123456789012345678')
+    const summary = scanRepoForLeaks({ repoRoot: root, paths: ['.npmrc'] })
+    expect(summary.findings.length).toBeGreaterThan(0)
+  })
+})
