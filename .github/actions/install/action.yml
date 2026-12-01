@@ -53,6 +53,9 @@ runs:
             npx --yes --package="foothold@${FOOTHOLD_NPM_VERSION}" -- foothold "$@"
           fi
         }
+        # Ensure registry scopes land in yarnrc/npmrc before install (0.0.3 install
+        # may not write when only env scopes are present).
+        run_foothold write
         if [[ "${FOOTHOLD_IMMUTABLE}" == "true" ]]; then
           run_foothold install -- --immutable
         else
