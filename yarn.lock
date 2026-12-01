@@ -1517,10 +1517,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"object-assign@npm:^4.0.1":
-  version: 4.1.1
-  resolution: "object-assign@npm:4.1.1"
-  checksum: 10c0/1f4df9945120325d041ccf7b86f31e8bcc14e73d29171e37a7903050e96b81323784ec59f93f102ec635bcf6fa8034ba3ea0a8c7e69fa202b87ae3b6cec5a414
+"object-assign@npm:@socketregistry/object-assign@^1":
+  version: 1.0.5
+  resolution: "@socketregistry/object-assign@npm:1.0.5"
+  checksum: 10c0/f1029aca37f6596874781fc95fe821d9ab3c492ccd9e61e88a41350af8627893d2caa020d0ebdc786106145898b560e14aaf1dd0a9e1c103131d9bf32ba6c222
   languageName: node
   linkType: hard
 

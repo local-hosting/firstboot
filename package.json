@@ -69,5 +69,11 @@
     "typescript": "^5.9.3",
     "vite": "^7.0.0",
     "vitest": "^4.0.0"
+  },
+  "overrides": {
+    "object-assign": "npm:@socketregistry/object-assign@^1"
+  },
+  "resolutions": {
+    "object-assign": "npm:@socketregistry/object-assign@^1"
   }
 }
