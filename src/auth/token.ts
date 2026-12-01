@@ -36,7 +36,15 @@ const CI_CANDIDATES = [
   'PLATFORM_CI_NPM_TOKEN',
 ] as const
 
+/** Resolve a GitHub Packages token. `FOOTHOLD_PREFER_HOMENPMRC=1` tries ~/.npmrc first. */
 export function readGitHubPackagesToken(env: NodeJS.ProcessEnv = process.env): string | null {
+  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === '1'
+
+  if (preferHome) {
+    const npmrc = readTokenFromNpmrc()
+    if (npmrc) return npmrc
+  }
+
   for (const key of CI_CANDIDATES) {
     const raw = env[key]
     if (raw) {
@@ -48,8 +56,10 @@ export function readGitHubPackagesToken(env: NodeJS.ProcessEnv = process.env): s
   const gh = readGhToken()
   if (gh) return gh
 
-  const npmrc = readTokenFromNpmrc()
-  if (npmrc) return npmrc
+  if (!preferHome) {
+    const npmrc = readTokenFromNpmrc()
+    if (npmrc) return npmrc
+  }
 
   return null
 }

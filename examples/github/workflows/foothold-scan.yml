@@ -1,0 +1,16 @@
+# Example — copy into .github/workflows/ or call the composite action.
+name: foothold-scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: westlane/foothold/.github/actions/scan@main
