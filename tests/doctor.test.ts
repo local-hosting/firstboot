@@ -17,7 +17,7 @@ describe('workspace doctor', () => {
     const checkouts = deriveCheckoutsFromScopes({
       scopes: {
         '@my-org': {
-          monorepos: [
+          checkouts: [
             {
               id: 'platform',
               defaultRoot: '../platform',
@@ -87,7 +87,7 @@ describe('workspace doctor', () => {
       JSON.stringify({
         scopes: {
           '@my-org': {
-            monorepos: [
+            checkouts: [
               {
                 id: 'platform',
                 defaultRoot: '../platform',
@@ -163,7 +163,7 @@ describe('workspace doctor', () => {
       JSON.stringify({
         scopes: {
           '@my-org': {
-            monorepos: [{ id: 'platform', defaultRoot: '../platform' }],
+            checkouts: [{ id: 'platform', defaultRoot: '../platform' }],
           },
         },
       }),

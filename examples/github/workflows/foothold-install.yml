@@ -1,4 +1,4 @@
-# Example CI install — registry packages via foothold (no sibling PAT).
+# Example CI — registry install via westlane/foothold (any org).
 name: ci
 on:
   push:
@@ -9,15 +9,25 @@ permissions:
   contents: read
   packages: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      FOOTHOLD_SCOPES_PATH: .github/foothold/consumer-scopes.json
+      CONSUMER_SCOPES_PATH: .github/foothold/consumer-scopes.json
+      YARN_ENABLE_SCRIPTS: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '26'
+          node-version: '24'
       - run: corepack enable
-      # Pin a full SHA in real repos so CLI + action stay lockstep.
+      # Pin full SHA in real repos — same SHA as foothold-scan.
       - uses: westlane/foothold/.github/actions/install@main
+        with:
+          immutable: 'true'
       - run: yarn ci

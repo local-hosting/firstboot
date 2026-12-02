@@ -56,20 +56,20 @@ function resolveConsumerScopesPath(repoRoot, env = process.env, explicit) {
   if (fromEnv && existsSync(fromEnv)) {
     return fromEnv;
   }
-  for (const path of orgNamedConsumerScopesCandidates(repoRoot, env)) {
-    if (existsSync(path)) return path;
-  }
-  for (const path of deskConsumerScopesCandidates(repoRoot)) {
-    return path;
-  }
-  for (const path of userConsumerScopesCandidates(env)) {
-    if (existsSync(path)) return path;
-  }
   const pkg = readConsumerInstallConfig(repoRoot);
   const fromPkg = pkg.consumerInstall?.manifest ?? pkg.devRegistry?.manifest;
   if (fromPkg) {
     const abs = resolveRelative(repoRoot, fromPkg);
     if (existsSync(abs)) return abs;
+  }
+  for (const path of deskConsumerScopesCandidates(repoRoot)) {
+    if (existsSync(path)) return path;
+  }
+  for (const path of orgNamedConsumerScopesCandidates(repoRoot, env)) {
+    if (existsSync(path)) return path;
+  }
+  for (const path of userConsumerScopesCandidates(env)) {
+    if (existsSync(path)) return path;
   }
   const repoCandidates = [
     join(repoRoot, "consumer-scopes.json"),
@@ -505,6 +505,7 @@ function normalizeConsumerScopesManifest(raw) {
   return {
     registryOnlyEnv: raw.registryOnlyEnv,
     probePackages: raw.probePackages,
+    linkSelfPackage: raw.linkSelfPackage,
     dedupePackages: raw.dedupePackages,
     scopes,
     _doc: raw._doc
@@ -629,6 +630,13 @@ function listDeclaredScopedDeps(repoRoot) {
       if (name.startsWith("@")) names.add(name);
     }
   }
+  const resolutions = pkg.resolutions ?? {};
+  for (const [name, locator] of Object.entries(resolutions)) {
+    if (!name.startsWith("@")) continue;
+    if (typeof locator === "string" && (locator.startsWith("portal:") || locator.startsWith("link:"))) {
+      names.add(name);
+    }
+  }
   return [...names].sort();
 }
 function discoverMonorepoPackages(monorepoRoot) {
@@ -676,9 +684,16 @@ function resolveSiblingInstallPath(repoRoot, packageName, manifest, env = proces
   if (!parsed) return null;
   const scopeCfg = manifest.scopes[parsed.scope];
   if (!scopeCfg) return null;
-  const override = scopeCfg.packages?.[parsed.shortName];
-  if (override) {
-    return resolvePackageOverride(repoRoot, override, env);
+  const overrideCfg = scopeCfg.packages?.[parsed.shortName];
+  if (overrideCfg?.siblingInstall === false) {
+    return null;
+  }
+  if (overrideCfg?.skipEnv && env[overrideCfg.skipEnv] === "1") {
+    return null;
+  }
+  if (overrideCfg) {
+    const fromOverride = resolvePackageOverride(repoRoot, overrideCfg, env);
+    if (fromOverride) return fromOverride;
   }
   for (const checkout of mergeScopeCheckoutRoots(scopeCfg)) {
     const path = resolveFromCheckoutRoot(repoRoot, checkout, parsed.shortName, env);
@@ -741,7 +756,6 @@ function createConsumerResolveFromManifest(options) {
 import { existsSync as existsSync7, readFileSync as readFileSync7 } from "fs";
 import { join as join7, resolve as resolve5 } from "path";
 var DEFAULT_GRAPH_SCRIPTS = [
-  "check:graph",
   "check:deps",
   "check:browser-graph",
   "deps:layers"

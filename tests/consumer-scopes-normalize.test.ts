@@ -4,15 +4,14 @@ import {
   normalizeConsumerScopesManifest,
   scopeHasLocalInstallHints,
 } from '../src/discovery/normalize-scopes.js'
-import type { ScopeConfig } from '../src/types/consumer-scopes.js'
 
 describe('normalizeConsumerScopesManifest', () => {
-  it('maps legacy monorepos to checkouts', () => {
+  it('keeps checkouts as declared', () => {
     const out = normalizeConsumerScopesManifest({
       scopes: {
         '@platform': {
           registry: 'https://npm.pkg.github.com',
-          monorepos: [
+          checkouts: [
             {
               id: 'platform',
               defaultRoot: '../platform',
@@ -24,22 +23,39 @@ describe('normalizeConsumerScopesManifest', () => {
       },
     })
     const scope = out.scopes['@platform']!
-    expect(scope.monorepos).toBeUndefined()
     expect(scope.checkouts).toHaveLength(1)
     expect(scope.checkouts![0]!.id).toBe('platform')
     expect(scope.checkouts![0]!.packages).toEqual({ core: 'packages/core' })
   })
 
-  it('prefers checkouts over monorepos when ids collide', () => {
-    const out = normalizeConsumerScopesManifest({
-      scopes: {
-        '@my-org': {
-          checkouts: [{ id: 'a', defaultRoot: '../from-checkouts' }],
-          monorepos: [{ id: 'a', defaultRoot: '../from-monorepos' }],
+  it('rejects retired monorepos key', () => {
+    expect(() =>
+      normalizeConsumerScopesManifest({
+        scopes: {
+          '@my-org': {
+            monorepos: [{ id: 'a', defaultRoot: '../from-monorepos' }],
+          } as never,
         },
-      },
-    })
-    expect(out.scopes['@my-org']!.checkouts![0]!.defaultRoot).toBe('../from-checkouts')
+      }),
+    ).toThrow(/monorepos/)
+  })
+
+  it('rejects retired discoverPackages key', () => {
+    expect(() =>
+      normalizeConsumerScopesManifest({
+        scopes: {
+          '@my-org': {
+            checkouts: [
+              {
+                id: 'a',
+                defaultRoot: '../a',
+                discoverPackages: true,
+              } as never,
+            ],
+          },
+        },
+      }),
+    ).toThrow(/discoverPackages/)
   })
 
   it('preserves deskRoot for sibling-repo desks', () => {
@@ -61,16 +77,14 @@ describe('normalizeConsumerScopesManifest', () => {
 })
 
 describe('mergeScopeCheckoutRoots', () => {
-  it('returns checkouts then legacy monorepos without duplicate ids', () => {
+  it('returns checkouts only', () => {
     const merged = mergeScopeCheckoutRoots({
-      checkouts: [{ id: 'keep', defaultRoot: '../a' }],
-      monorepos: [
-        { id: 'keep', defaultRoot: '../b' },
-        { id: 'legacy', defaultRoot: '../c' },
+      checkouts: [
+        { id: 'keep', defaultRoot: '../a' },
+        { id: 'other', defaultRoot: '../c' },
       ],
-    } as ScopeConfig)
-    expect(merged.map((c) => c.id).sort()).toEqual(['keep', 'legacy'])
-    expect(merged.find((c) => c.id === 'keep')!.defaultRoot).toBe('../a')
+    })
+    expect(merged.map((c) => c.id)).toEqual(['keep', 'other'])
   })
 })
 

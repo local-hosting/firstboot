@@ -243,24 +243,24 @@ export function resolveConsumerScopesPath(
     return fromEnv
   }
 
-  for (const path of orgNamedConsumerScopesCandidates(repoRoot, env)) {
-    if (existsSync(path)) return path
-  }
-
-  for (const path of deskConsumerScopesCandidates(repoRoot)) {
-    return path
-  }
-
-  for (const path of userConsumerScopesCandidates(env)) {
-    if (existsSync(path)) return path
-  }
-
   const pkg = readConsumerInstallConfig(repoRoot)
   const fromPkg =
     pkg.consumerInstall?.manifest ?? pkg.devRegistry?.manifest
   if (fromPkg) {
     const abs = resolveRelative(repoRoot, fromPkg)
     if (existsSync(abs)) return abs
+  }
+
+  for (const path of deskConsumerScopesCandidates(repoRoot)) {
+    if (existsSync(path)) return path
+  }
+
+  for (const path of orgNamedConsumerScopesCandidates(repoRoot, env)) {
+    if (existsSync(path)) return path
+  }
+
+  for (const path of userConsumerScopesCandidates(env)) {
+    if (existsSync(path)) return path
   }
 
   const repoCandidates = [

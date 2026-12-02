@@ -4,6 +4,12 @@ type ConsumerScopesManifest = {
     registryOnlyEnv?: string[];
     /** Optional npm packages to HTTP-probe after auth (repo manifest only). */
     probePackages?: string[];
+    /**
+     * Symlink `node_modules/<package.json.name>` → repo root so Node/Vitest can resolve
+     * the consumer’s own `exports` (Yarn does not self-link the workspace root).
+     * Runs even when `registryOnlyEnv` skips sibling portals.
+     */
+    linkSelfPackage?: boolean;
     /** Optional extra symlinks (e.g. dedupe a transitive under node_modules/). */
     dedupePackages?: {
         fromDependency: string;
@@ -18,7 +24,7 @@ type ScopeConfig = {
     siblingInstall?: boolean;
     /**
      * Local checkout roots: one directory on disk that hosts one or more npm packages
-     * (workspace `packages/*` layout — e.g. platform-monorepo).
+     * (workspace `packages/*` layout — e.g. a platform monorepo).
      */
     checkouts?: CheckoutRootConfig[];
     /**
@@ -56,6 +62,8 @@ type DeskRootConfig = {
 };
 type PackageOverrideConfig = {
     registry?: string;
+    /** When false, never portal this package (registry / `yarn install` only). */
+    siblingInstall?: boolean;
     rootEnv?: string;
     defaultRoot?: string;
     installPath?: string;
@@ -201,6 +209,23 @@ type DependencyGraphPolicy = {
      */
     dependencyCruiserConfig?: string | string[];
 };
+type TypecheckParityPolicy = {
+    /** Run install vs Vitest/tsconfig parity step in `foothold graph check`. Default true when graph manifest exists. */
+    enabled?: boolean;
+    /** Vitest config paths relative to repo root (default: conf/vitest.config.ts, vitest.config.ts). */
+    vitestConfig?: string[];
+    /** tsconfig.base paths for `compilerOptions.paths` scan (default: conf/tsconfig.base.json, …). */
+    tsconfig?: string[];
+    /**
+     * When a package is in `packageRoots` and also in tsconfig `paths`, emit warn or fail.
+     * Default `warn` (prefer consumer-install over path shims).
+     */
+    redundantTsconfigPaths?: 'warn' | 'fail' | 'ignore';
+    /** When true (default), packageRoots entries must exist under node_modules after consumer-install. */
+    requireNodeModules?: boolean;
+    /** Vitest alias package names that may use packageRoots only (no matching node_modules name). */
+    vitestAliasOnly?: string[];
+};
 type ConsumerGraphManifest = {
     _doc?: string;
     browserEntries?: string[];
@@ -212,6 +237,7 @@ type ConsumerGraphManifest = {
     scripts?: string[];
     knip?: boolean | 'if-present' | 'never';
     dependencyCruiserConfig?: string | string[];
+    typecheckParity?: TypecheckParityPolicy;
 };
 type GraphCheckStepStatus = 'ok' | 'skipped' | 'failed';
 type GraphCheckStep = {
@@ -329,7 +355,7 @@ type BrowserGraphCheckOptions = {
 declare function checkBrowserSourceGraph(entryPaths: string[], options?: BrowserGraphCheckOptions): BrowserGraphViolation[];
 declare function formatBrowserGraphViolations(violations: BrowserGraphViolation[]): string;
 
-declare const DEFAULT_GRAPH_SCRIPTS: readonly ["check:graph", "check:deps", "check:browser-graph", "deps:layers"];
+declare const DEFAULT_GRAPH_SCRIPTS: readonly ["check:deps", "check:browser-graph", "deps:layers"];
 declare function resolveConsumerGraphPath(repoRoot: string): string | null;
 declare function loadConsumerGraphManifest(path: string): ConsumerGraphManifest;
 type ResolvedGraphConfig = {

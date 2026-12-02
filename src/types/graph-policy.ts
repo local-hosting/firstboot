@@ -41,6 +41,24 @@ export type DependencyGraphPolicy = {
   dependencyCruiserConfig?: string | string[]
 }
 
+export type TypecheckParityPolicy = {
+  /** Run install vs Vitest/tsconfig parity step in `foothold graph check`. Default true when graph manifest exists. */
+  enabled?: boolean
+  /** Vitest config paths relative to repo root (default: conf/vitest.config.ts, vitest.config.ts). */
+  vitestConfig?: string[]
+  /** tsconfig.base paths for `compilerOptions.paths` scan (default: conf/tsconfig.base.json, …). */
+  tsconfig?: string[]
+  /**
+   * When a package is in `packageRoots` and also in tsconfig `paths`, emit warn or fail.
+   * Default `warn` (prefer consumer-install over path shims).
+   */
+  redundantTsconfigPaths?: 'warn' | 'fail' | 'ignore'
+  /** When true (default), packageRoots entries must exist under node_modules after consumer-install. */
+  requireNodeModules?: boolean
+  /** Vitest alias package names that may use packageRoots only (no matching node_modules name). */
+  vitestAliasOnly?: string[]
+}
+
 export type ConsumerGraphManifest = {
   _doc?: string
   browserEntries?: string[]
@@ -52,6 +70,7 @@ export type ConsumerGraphManifest = {
   scripts?: string[]
   knip?: boolean | 'if-present' | 'never'
   dependencyCruiserConfig?: string | string[]
+  typecheckParity?: TypecheckParityPolicy
 }
 
 export type GraphCheckStepStatus = 'ok' | 'skipped' | 'failed'

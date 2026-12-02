@@ -5,23 +5,28 @@ import type {
 } from '../types/consumer-scopes.js'
 
 type RawScopeConfig = ScopeConfig & {
-  monorepos?: CheckoutRootConfig[]
+  /** Rejected — rename to `checkouts`. */
+  monorepos?: unknown
   checkouts?: CheckoutRootConfig[]
 }
 
-function checkoutWantsPackageDiscovery(cfg: CheckoutRootConfig): boolean {
-  return cfg.discoverUnderPackages === true || cfg.discoverPackages === true
+function assertNoRetiredKeys(scopeKey: string, scope: RawScopeConfig): void {
+  if (scope.monorepos !== undefined) {
+    throw new Error(
+      `consumer-scopes: scope ${scopeKey} still uses "monorepos" — rename to "checkouts"`,
+    )
+  }
+  for (const entry of scope.checkouts ?? []) {
+    if ('discoverPackages' in entry && (entry as { discoverPackages?: boolean }).discoverPackages !== undefined) {
+      throw new Error(
+        `consumer-scopes: checkout "${entry.id}" still uses "discoverPackages" — rename to "discoverUnderPackages"`,
+      )
+    }
+  }
 }
 
-export function mergeScopeCheckoutRoots(scope: RawScopeConfig): CheckoutRootConfig[] {
-  const byId = new Map<string, CheckoutRootConfig>()
-  for (const entry of scope.checkouts ?? []) {
-    byId.set(entry.id, entry)
-  }
-  for (const entry of scope.monorepos ?? []) {
-    if (!byId.has(entry.id)) byId.set(entry.id, entry)
-  }
-  return [...byId.values()]
+export function mergeScopeCheckoutRoots(scope: ScopeConfig): CheckoutRootConfig[] {
+  return [...(scope.checkouts ?? [])]
 }
 
 export function scopeHasLocalInstallHints(scope: ScopeConfig): boolean {
@@ -31,26 +36,28 @@ export function scopeHasLocalInstallHints(scope: ScopeConfig): boolean {
   return false
 }
 
-function normalizeScopeConfig(scope: RawScopeConfig): ScopeConfig {
+function normalizeScopeConfig(scopeKey: string, scope: RawScopeConfig): ScopeConfig {
+  assertNoRetiredKeys(scopeKey, scope)
   const checkouts = mergeScopeCheckoutRoots(scope)
-  const { monorepos: _legacy, checkouts: _drop, ...rest } = scope
+  const { checkouts: _drop, ...rest } = scope
   return {
     ...rest,
     ...(checkouts.length > 0 ? { checkouts } : {}),
   }
 }
 
-/** Normalize parsed JSON (legacy `monorepos` → `checkouts`). */
+/** Validate and normalize parsed consumer-scopes JSON. */
 export function normalizeConsumerScopesManifest(
   raw: ConsumerScopesManifest,
 ): ConsumerScopesManifest {
   const scopes: Record<string, ScopeConfig> = {}
   for (const [scope, cfg] of Object.entries(raw.scopes ?? {})) {
-    scopes[scope] = normalizeScopeConfig(cfg as RawScopeConfig)
+    scopes[scope] = normalizeScopeConfig(scope, cfg as RawScopeConfig)
   }
   return {
     registryOnlyEnv: raw.registryOnlyEnv,
     probePackages: raw.probePackages,
+    linkSelfPackage: raw.linkSelfPackage,
     dedupePackages: raw.dedupePackages,
     scopes,
     _doc: raw._doc,
@@ -58,5 +65,5 @@ export function normalizeConsumerScopesManifest(
 }
 
 export function checkoutDiscoversUnderPackages(cfg: CheckoutRootConfig): boolean {
-  return checkoutWantsPackageDiscovery(cfg)
+  return cfg.discoverUnderPackages === true
 }

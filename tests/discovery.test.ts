@@ -31,7 +31,7 @@ describe('resolveSiblingInstallPath', () => {
       JSON.stringify({
         scopes: {
           '@my-org': {
-            monorepos: [
+            checkouts: [
               {
                 id: 'platform-monorepo',
                 rootEnv: 'PLATFORM_MONOREPO_ROOT',
@@ -77,6 +77,65 @@ describe('resolveSiblingInstallPath', () => {
 
     const manifest = loadConsumerScopesManifest(join(consumer, 'consumer-scopes.json'))
     expect(resolveSiblingInstallPath(consumer, '@my-org/widget', manifest, {})).toBeNull()
+  })
+
+  it('honors package siblingInstall false before org-folder sibling fallback', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dr-sibling-off-'))
+    const consumer = join(base, 'my-org', 'app')
+    const worker = join(base, 'my-org', 'worker')
+    mkdirSync(consumer, { recursive: true })
+    mkdirSync(worker, { recursive: true })
+    writeFileSync(
+      join(worker, 'package.json'),
+      JSON.stringify({ name: '@my-org/worker', version: '0.1.0' }),
+    )
+    writeFileSync(
+      join(consumer, 'consumer-scopes.json'),
+      JSON.stringify({
+        scopes: {
+          '@my-org': {
+            registry: 'https://npm.pkg.github.com',
+            packages: {
+              worker: { siblingInstall: false },
+            },
+          },
+        },
+      }),
+    )
+    const manifest = loadConsumerScopesManifest(join(consumer, 'consumer-scopes.json'))
+    expect(resolveSiblingInstallPath(consumer, '@my-org/worker', manifest, {})).toBeNull()
+  })
+
+  it('honors package skipEnv before org-folder sibling fallback', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dr-skip-env-'))
+    const consumer = join(base, 'my-org', 'app')
+    const worker = join(base, 'my-org', 'worker')
+    mkdirSync(consumer, { recursive: true })
+    mkdirSync(worker, { recursive: true })
+    writeFileSync(
+      join(worker, 'package.json'),
+      JSON.stringify({ name: '@my-org/worker', version: '0.1.0' }),
+    )
+    writeFileSync(
+      join(consumer, 'consumer-scopes.json'),
+      JSON.stringify({
+        scopes: {
+          '@my-org': {
+            registry: 'https://npm.pkg.github.com',
+            packages: {
+              worker: {
+                skipEnv: 'SKIP_MY_ORG_WORKER',
+              },
+            },
+          },
+        },
+      }),
+    )
+    const manifest = loadConsumerScopesManifest(join(consumer, 'consumer-scopes.json'))
+    expect(resolveSiblingInstallPath(consumer, '@my-org/worker', manifest, {})).toBe(worker)
+    expect(
+      resolveSiblingInstallPath(consumer, '@my-org/worker', manifest, { SKIP_MY_ORG_WORKER: '1' }),
+    ).toBeNull()
   })
 
   it('falls back to org-folder siblings when scope lists registry only', () => {

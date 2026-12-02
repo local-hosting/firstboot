@@ -2,6 +2,12 @@ export type ConsumerScopesManifest = {
   registryOnlyEnv?: string[]
   /** Optional npm packages to HTTP-probe after auth (repo manifest only). */
   probePackages?: string[]
+  /**
+   * Symlink `node_modules/<package.json.name>` → repo root so Node/Vitest can resolve
+   * the consumer’s own `exports` (Yarn does not self-link the workspace root).
+   * Runs even when `registryOnlyEnv` skips sibling portals.
+   */
+  linkSelfPackage?: boolean
   /** Optional extra symlinks (e.g. dedupe a transitive under node_modules/). */
   dedupePackages?: { fromDependency: string; intoNodeModulesPath: string }[]
   scopes: Record<string, ScopeConfig>
@@ -14,7 +20,7 @@ export type ScopeConfig = {
   siblingInstall?: boolean
   /**
    * Local checkout roots: one directory on disk that hosts one or more npm packages
-   * (workspace `packages/*` layout — e.g. platform-monorepo).
+   * (workspace `packages/*` layout — e.g. a platform monorepo).
    */
   checkouts?: CheckoutRootConfig[]
   /**
@@ -22,8 +28,6 @@ export type ScopeConfig = {
    * `packages/*`; sibling packages resolve via org-folder layout after package overrides.
    */
   deskRoot?: DeskRootConfig
-  /** @deprecated Alias for `checkouts` — still accepted when loading JSON. */
-  monorepos?: CheckoutRootConfig[]
   packages?: Record<string, PackageOverrideConfig>
 }
 
@@ -33,11 +37,6 @@ export type CheckoutRootConfig = {
   rootEnv?: string
   defaultRoot: string
   marker?: string
-  /**
-   * Scan `{root}/packages/*` for publishable package.json names (workspace monorepo).
-   * @deprecated Prefer `discoverUnderPackages` in new manifests.
-   */
-  discoverPackages?: boolean
   /** When true, map packages under `{root}/packages/*`. */
   discoverUnderPackages?: boolean
   packages?: Record<string, string>
@@ -55,6 +54,8 @@ export type DeskRootConfig = {
 
 export type PackageOverrideConfig = {
   registry?: string
+  /** When false, never portal this package (registry / `yarn install` only). */
+  siblingInstall?: boolean
   rootEnv?: string
   defaultRoot?: string
   installPath?: string
@@ -62,6 +63,3 @@ export type PackageOverrideConfig = {
   requireBuilt?: string
   skipEnv?: string
 }
-
-/** @deprecated Use `CheckoutRootConfig`. */
-export type MonorepoConfig = CheckoutRootConfig

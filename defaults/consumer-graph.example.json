@@ -10,6 +10,10 @@
   "packageRoots": {
     "@my-org/ui": "../ui"
   },
+  "typecheckParity": {
+    "_doc": "Vitest scoped aliases should match packageRoots + node_modules installs (not tsconfig shims)",
+    "redundantTsconfigPaths": "warn"
+  },
   "knipConfig": "config/knip.json",
   "scripts": ["check:deps"],
   "knip": "if-present"
