@@ -1,6 +1,6 @@
-import type { CreateConsumerPortalResolveOptions } from '@westlane/vite-resolver'
-import { createConsumerPortalResolve } from '@westlane/vite-resolver'
-import type { PackageExportResolveTarget } from '@westlane/vite-resolver'
+import type { CreateConsumerPortalResolveOptions } from './resolver/index.js'
+import { createConsumerPortalResolve } from './resolver/index.js'
+import type { PackageExportResolveTarget } from './resolver/index.js'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import {

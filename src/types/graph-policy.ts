@@ -1,6 +1,6 @@
 /** Desk / repo policy for import-graph guardrails (complements semver `deps sync`). */
 
-import type { ResolvePackageExportOptions } from '@westlane/vite-resolver'
+import type { ResolvePackageExportOptions } from '../vite/resolver/index.js'
 
 export type ConsumerPackageResolvePolicy = Pick<
   ResolvePackageExportOptions,
