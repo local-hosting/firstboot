@@ -9,9 +9,10 @@ const require = createRequire(import.meta.url)
 describe('foothold/vite dist exports', () => {
   it('exposes portal resolve APIs from the published vite entry', async () => {
     const pkg = require(join(root, 'package.json')) as {
-      exports: Record<string, { import?: string }>
+      exports: Record<string, { import?: string; require?: string }>
     }
     expect(pkg.exports['./vite']?.import).toBe('./dist/vite/index.js')
+    expect(pkg.exports['./vite']?.require).toBe('./dist/vite/index.cjs')
 
     const mod = await import(join(root, 'dist/vite/index.js'))
     expect(typeof mod.createConsumerPortalResolve).toBe('function')
@@ -19,5 +20,10 @@ describe('foothold/vite dist exports', () => {
     expect(typeof mod.createConsumerResolveFromManifest).toBe('function')
     expect(typeof mod.resolvePackageExport).toBe('function')
     expect(typeof mod.listConsumerGraphPinnedPackages).toBe('function')
+
+    const cjs = require(join(root, 'dist/vite/index.cjs')) as {
+      createConsumerPortalResolve?: unknown
+    }
+    expect(typeof cjs.createConsumerPortalResolve).toBe('function')
   })
 })

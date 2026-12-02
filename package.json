@@ -17,7 +17,9 @@
     },
     "./vite": {
       "types": "./dist/vite/index.d.ts",
-      "import": "./dist/vite/index.js"
+      "import": "./dist/vite/index.js",
+      "require": "./dist/vite/index.cjs",
+      "default": "./dist/vite/index.js"
     },
     "./defaults/consumer-scopes.example.json": "./defaults/consumer-scopes.example.json",
     "./defaults/consumer.npmrc.example": "./defaults/consumer.npmrc.example",

@@ -395,18 +395,22 @@ function resolveYarnrcTemplatePath(repoRoot, env = process.env, explicit) {
 }
 
 // src/discovery/normalize-scopes.ts
-function checkoutWantsPackageDiscovery(cfg) {
-  return cfg.discoverUnderPackages === true || cfg.discoverPackages === true;
+function assertNoRetiredKeys(scopeKey, scope) {
+  if (scope.monorepos !== void 0) {
+    throw new Error(
+      `consumer-scopes: scope ${scopeKey} still uses "monorepos" \u2014 rename to "checkouts"`
+    );
+  }
+  for (const entry of scope.checkouts ?? []) {
+    if ("discoverPackages" in entry && entry.discoverPackages !== void 0) {
+      throw new Error(
+        `consumer-scopes: checkout "${entry.id}" still uses "discoverPackages" \u2014 rename to "discoverUnderPackages"`
+      );
+    }
+  }
 }
 function mergeScopeCheckoutRoots(scope) {
-  const byId = /* @__PURE__ */ new Map();
-  for (const entry of scope.checkouts ?? []) {
-    byId.set(entry.id, entry);
-  }
-  for (const entry of scope.monorepos ?? []) {
-    if (!byId.has(entry.id)) byId.set(entry.id, entry);
-  }
-  return [...byId.values()];
+  return [...scope.checkouts ?? []];
 }
 function scopeHasLocalInstallHints(scope) {
   if (scope.deskRoot) return true;
@@ -414,9 +418,10 @@ function scopeHasLocalInstallHints(scope) {
   if (scope.packages !== void 0 && Object.keys(scope.packages).length > 0) return true;
   return false;
 }
-function normalizeScopeConfig(scope) {
+function normalizeScopeConfig(scopeKey, scope) {
+  assertNoRetiredKeys(scopeKey, scope);
   const checkouts = mergeScopeCheckoutRoots(scope);
-  const { monorepos: _legacy, checkouts: _drop, ...rest } = scope;
+  const { checkouts: _drop, ...rest } = scope;
   return {
     ...rest,
     ...checkouts.length > 0 ? { checkouts } : {}
@@ -425,7 +430,7 @@ function normalizeScopeConfig(scope) {
 function normalizeConsumerScopesManifest(raw) {
   const scopes = {};
   for (const [scope, cfg] of Object.entries(raw.scopes ?? {})) {
-    scopes[scope] = normalizeScopeConfig(cfg);
+    scopes[scope] = normalizeScopeConfig(scope, cfg);
   }
   return {
     registryOnlyEnv: raw.registryOnlyEnv,
@@ -437,7 +442,7 @@ function normalizeConsumerScopesManifest(raw) {
   };
 }
 function checkoutDiscoversUnderPackages(cfg) {
-  return checkoutWantsPackageDiscovery(cfg);
+  return cfg.discoverUnderPackages === true;
 }
 
 // src/discovery/paths.ts
