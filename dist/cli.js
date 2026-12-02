@@ -44,7 +44,7 @@ import {
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-74GFB4LP.js";
+} from "./chunk-INBYJDTE.js";
 
 // src/cli.ts
 import { copyFileSync, mkdirSync } from "fs";

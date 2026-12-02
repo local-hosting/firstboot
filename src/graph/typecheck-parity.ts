@@ -18,6 +18,15 @@ const DEFAULT_TSCONFIG_BASE = [
 
 const SCOPED_PKG_RE = /^@[\w.-]+\/[\w.-]+/
 
+/** CI / Railway registry-only installs — sibling `packageRoots` paths are not on disk. */
+export function isRegistryOnlyConsumerEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (env.CONSUMER_REGISTRY_ONLY === '1') return true
+  if (env.GITHUB_ACTIONS === 'true') return true
+  return false
+}
+
 export type TypecheckParityViolation = {
   code: 'vitest-alias-unwired' | 'package-root-missing' | 'package-root-path-missing'
   package: string
@@ -191,7 +200,7 @@ export function checkTypecheckInstallParity(
     if (workspaceNames.has(pkg)) continue
     const rootPath = packageRoots[pkg]
     if (rootPath) {
-      if (!existsSync(rootPath)) {
+      if (!existsSync(rootPath) && !isRegistryOnlyConsumerEnv()) {
         violations.push({
           code: 'package-root-path-missing',
           package: pkg,

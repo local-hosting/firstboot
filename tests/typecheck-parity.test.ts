@@ -28,6 +28,31 @@ describe('typecheck install parity', () => {
     expect(readTsconfigPathKeys(root).sort()).toEqual(['@my-org/pkg'])
   })
 
+  it('skips missing packageRoots disk paths in registry-only CI env', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'fh-tc-ci-'))
+    mkdirSync(join(root, 'conf'), { recursive: true })
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'neutral-app', version: '0.0.0' }))
+    writeFileSync(
+      join(root, 'consumer-graph.json'),
+      JSON.stringify({
+        packageRoots: { '@my-org/ui': join(root, 'no-sibling') },
+        typecheckParity: { requireNodeModules: false },
+      }),
+    )
+    writeFileSync(join(root, 'conf/vitest.config.ts'), `export default {}\n`)
+    const prev = process.env.GITHUB_ACTIONS
+    process.env.GITHUB_ACTIONS = 'true'
+    try {
+      const cfg = resolveGraphConfigForRepo(root, null, null)
+      const report = checkTypecheckInstallParity(root, cfg)
+      expect(report.ok).toBe(true)
+      expect(report.violations.some((v) => v.code === 'package-root-path-missing')).toBe(false)
+    } finally {
+      if (prev === undefined) delete process.env.GITHUB_ACTIONS
+      else process.env.GITHUB_ACTIONS = prev
+    }
+  })
+
   it('fails vitest alias missing from packageRoots and node_modules', async () => {
     const root = await mkdtemp(join(tmpdir(), 'fh-tc-miss-'))
     mkdirSync(join(root, 'conf'), { recursive: true })

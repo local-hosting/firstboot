@@ -20,10 +20,11 @@ jobs:
   dist:
     runs-on: ubuntu-latest
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       YARN_ENABLE_HARDENED_MODE: "false"
     steps:
       - uses: actions/checkout@v4
       - run: corepack enable
-      - run: yarn install --immutable
+      - uses: ./.github/actions/install
+        with:
+          immutable: 'true'
       - run: yarn check:dist

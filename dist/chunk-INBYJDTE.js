@@ -2674,6 +2674,11 @@ var DEFAULT_TSCONFIG_BASE = [
   "config/tsconfig.base.json"
 ];
 var SCOPED_PKG_RE = /^@[\w.-]+\/[\w.-]+/;
+function isRegistryOnlyConsumerEnv(env = process.env) {
+  if (env.CONSUMER_REGISTRY_ONLY === "1") return true;
+  if (env.GITHUB_ACTIONS === "true") return true;
+  return false;
+}
 function normalizePackageSpecifier(spec) {
   const bare = spec.replace(/\/\*$/, "").trim();
   if (!SCOPED_PKG_RE.test(bare)) return null;
@@ -2793,7 +2798,7 @@ function checkTypecheckInstallParity(repoRoot, graphCfg, manifest) {
     if (workspaceNames.has(pkg)) continue;
     const rootPath = packageRoots[pkg];
     if (rootPath) {
-      if (!existsSync25(rootPath)) {
+      if (!existsSync25(rootPath) && !isRegistryOnlyConsumerEnv()) {
         violations.push({
           code: "package-root-path-missing",
           package: pkg,

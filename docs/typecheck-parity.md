@@ -41,4 +41,5 @@ List the repo’s `package.json` script in `consumer-graph.json` **`scripts`** (
 | --- | --- |
 | `vitest-alias-unwired` | Add the package to `packageRoots` (and sibling checkout path) or make it a workspace package. |
 | `package-root-missing` | Run `foothold consumer-install` at the consumer root. |
+| (CI) missing sibling path | Ignored when `GITHUB_ACTIONS` or `CONSUMER_REGISTRY_ONLY=1`; still requires `node_modules` when `requireNodeModules` is true. |
 | `redundant-tsconfig-path` | Remove the matching `paths` entry from `tsconfig.base.json`; rely on `node_modules` resolution. |
