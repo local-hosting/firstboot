@@ -1,7 +1,25 @@
 {
   "name": "foothold",
   "version": "0.0.14",
-  "description": "Desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
+  "description": "CLI for working across sibling repos: GitHub Packages auth and .npmrc/.yarnrc.yml generation, optional local-clone installs, cross-machine doctor, and a Vite plugin that resolves package.json exports.",
+  "keywords": [
+    "cli",
+    "multi-repo",
+    "workspace",
+    "github-packages",
+    "npmrc",
+    "yarnrc",
+    "registry-auth",
+    "local-install",
+    "doctor",
+    "vite",
+    "vite-plugin",
+    "package-exports"
+  ],
+  "homepage": "https://github.com/westlane/foothold#readme",
+  "bugs": {
+    "url": "https://github.com/westlane/foothold/issues"
+  },
   "type": "module",
   "license": "MIT",
   "packageManager": "yarn@4.9.2",
