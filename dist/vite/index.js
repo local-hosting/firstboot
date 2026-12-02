@@ -1,8 +1,7 @@
-// src/config/paths.ts
+// src/config/consumer-scopes-path.ts
 import { existsSync, readFileSync } from "fs";
 import { homedir } from "os";
 import { basename, dirname, join, resolve } from "path";
-import { fileURLToPath } from "url";
 function readConsumerInstallConfig(repoRoot) {
   const pkgPath = join(repoRoot, "package.json");
   if (!existsSync(pkgPath)) return {};
@@ -355,7 +354,7 @@ function withOptimizeDepsEsbuildPlugins(optimizeDeps, ...plugins) {
 import { existsSync as existsSync3, readFileSync as readFileSync4 } from "fs";
 import { createRequire } from "module";
 import { dirname as dirname3, join as join3, resolve as resolve3, sep } from "path";
-import { fileURLToPath as fileURLToPath2, pathToFileURL } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 function npmPackageName(specifier) {
   return specifier.startsWith("@") ? specifier.split("/").slice(0, 2).join("/") : specifier.split("/")[0] ?? specifier;
 }
@@ -439,7 +438,7 @@ function consumerPeerResolvePlugin(options) {
       }
       try {
         const resolved = await import.meta.resolve(source, consumerResolveParent);
-        return fileURLToPath2(resolved);
+        return fileURLToPath(resolved);
       } catch {
         return resolvePeerFromConsumerInstall(source, consumerRoot, requireFromConsumer);
       }
@@ -462,12 +461,18 @@ function createConsumerPortalResolve(repoRoot, options = {}) {
 }
 
 // src/vite/manifest-resolve.ts
-import { existsSync as existsSync6 } from "fs";
-import { join as join6 } from "path";
+import { existsSync as existsSync7 } from "fs";
+import { join as join7 } from "path";
 
 // src/discovery/manifest.ts
-import { existsSync as existsSync5, readFileSync as readFileSync6, readdirSync as readdirSync2 } from "fs";
-import { join as join5 } from "path";
+import { existsSync as existsSync6, readFileSync as readFileSync7, readdirSync as readdirSync2 } from "fs";
+import { join as join6 } from "path";
+
+// src/config/paths.ts
+import { existsSync as existsSync4, readFileSync as readFileSync5 } from "fs";
+import { homedir as homedir2 } from "os";
+import { basename as basename3, dirname as dirname4, join as join4, resolve as resolve4 } from "path";
+import { fileURLToPath as fileURLToPath2 } from "url";
 
 // src/discovery/normalize-scopes.ts
 function assertNoRetiredKeys(scopeKey, scope) {
@@ -521,8 +526,8 @@ function checkoutDiscoversUnderPackages(cfg) {
 }
 
 // src/discovery/paths.ts
-import { existsSync as existsSync4, readdirSync, readFileSync as readFileSync5 } from "fs";
-import { basename as basename3, join as join4, resolve as resolve4 } from "path";
+import { existsSync as existsSync5, readdirSync, readFileSync as readFileSync6 } from "fs";
+import { basename as basename4, join as join5, resolve as resolve5 } from "path";
 function parseScopedPackageName2(packageName) {
   const match = packageName.match(/^@([^/]+)\/([^/]+)$/);
   if (!match) return null;
@@ -537,20 +542,20 @@ function matchesOrgFolderBasename(parentBasename, scopeFolder) {
   return parentBasename === `@${scopeFolder}`;
 }
 function findOrgFolder(repoRoot, scopeFolder, maxDepth = 6) {
-  let dir = resolve4(repoRoot);
+  let dir = resolve5(repoRoot);
   for (let i = 0; i < maxDepth; i++) {
-    const parent = resolve4(dir, "..");
-    if (matchesOrgFolderBasename(basename3(parent), scopeFolder)) return parent;
+    const parent = resolve5(dir, "..");
+    if (matchesOrgFolderBasename(basename4(parent), scopeFolder)) return parent;
     if (parent === dir) break;
     dir = parent;
   }
   return null;
 }
 function packageJsonName(dir) {
-  const pkgPath = join4(dir, "package.json");
-  if (!existsSync4(pkgPath)) return null;
+  const pkgPath = join5(dir, "package.json");
+  if (!existsSync5(pkgPath)) return null;
   try {
-    const pkg = JSON.parse(readFileSync5(pkgPath, "utf8"));
+    const pkg = JSON.parse(readFileSync6(pkgPath, "utf8"));
     return typeof pkg.name === "string" ? pkg.name : null;
   } catch {
     return null;
@@ -559,15 +564,15 @@ function packageJsonName(dir) {
 function resolveNamedPackageInCheckout(checkoutRoot, packageName) {
   if (packageJsonName(checkoutRoot) === packageName) return checkoutRoot;
   const parsed = parseScopedPackageName2(packageName);
-  const packagesDir = join4(checkoutRoot, "packages");
-  if (!existsSync4(packagesDir)) return null;
+  const packagesDir = join5(checkoutRoot, "packages");
+  if (!existsSync5(packagesDir)) return null;
   if (parsed) {
-    const byShort = join4(packagesDir, parsed.shortName);
+    const byShort = join5(packagesDir, parsed.shortName);
     if (packageJsonName(byShort) === packageName) return byShort;
   }
   for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const abs = join4(packagesDir, entry.name);
+    const abs = join5(packagesDir, entry.name);
     if (packageJsonName(abs) === packageName) return abs;
   }
   return null;
@@ -578,25 +583,25 @@ function resolvePackageRootFromOrgLayout2(repoRoot, packageName) {
   const scopeFolder = parsed.scope.slice(1);
   const { shortName } = parsed;
   const directSibling = resolveNamedPackageInCheckout(
-    resolve4(repoRoot, "..", shortName),
+    resolve5(repoRoot, "..", shortName),
     packageName
   );
   if (directSibling) return directSibling;
   const orgFolder = findOrgFolder(repoRoot, scopeFolder);
   if (orgFolder) {
-    const hit = resolveNamedPackageInCheckout(join4(orgFolder, shortName), packageName);
+    const hit = resolveNamedPackageInCheckout(join5(orgFolder, shortName), packageName);
     if (hit) return hit;
   }
   for (const orgBasename of orgFolderBasenames(scopeFolder)) {
-    const crossOrg = resolve4(repoRoot, "../..", orgBasename, shortName);
+    const crossOrg = resolve5(repoRoot, "../..", orgBasename, shortName);
     const hit = resolveNamedPackageInCheckout(crossOrg, packageName);
     if (hit) return hit;
   }
   return null;
 }
 function resolveRootFromEnv(env, key, defaultRel, repoRoot) {
-  if (key && env[key]) return resolve4(env[key]);
-  return resolve4(repoRoot, defaultRel);
+  if (key && env[key]) return resolve5(env[key]);
+  return resolve5(repoRoot, defaultRel);
 }
 
 // src/discovery/manifest.ts
@@ -616,7 +621,7 @@ function scopeSkipsSiblingInstall(scopeCfg) {
   return scopeRegistryIsPublicNpm(scopeCfg.registry);
 }
 function loadConsumerScopesManifest(path) {
-  const raw = JSON.parse(readFileSync6(path, "utf8"));
+  const raw = JSON.parse(readFileSync7(path, "utf8"));
   return normalizeConsumerScopesManifest(raw);
 }
 function loadConsumerScopesForRepo(repoRoot, env = process.env, explicitPath) {
@@ -625,9 +630,9 @@ function loadConsumerScopesForRepo(repoRoot, env = process.env, explicitPath) {
   return loadConsumerScopesManifest(path);
 }
 function listDeclaredScopedDeps(repoRoot) {
-  const pkgPath = join5(repoRoot, "package.json");
-  if (!existsSync5(pkgPath)) return [];
-  const pkg = JSON.parse(readFileSync6(pkgPath, "utf8"));
+  const pkgPath = join6(repoRoot, "package.json");
+  if (!existsSync6(pkgPath)) return [];
+  const pkg = JSON.parse(readFileSync7(pkgPath, "utf8"));
   const names = /* @__PURE__ */ new Set();
   for (const block of [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies]) {
     if (!block) continue;
@@ -645,13 +650,13 @@ function listDeclaredScopedDeps(repoRoot) {
   return [...names].sort();
 }
 function discoverMonorepoPackages(monorepoRoot) {
-  const packagesDir = join5(monorepoRoot, "packages");
-  if (!existsSync5(packagesDir)) return {};
+  const packagesDir = join6(monorepoRoot, "packages");
+  if (!existsSync6(packagesDir)) return {};
   const map = {};
   for (const entry of readdirSync2(packagesDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const rel = join5("packages", entry.name);
-    if (existsSync5(join5(monorepoRoot, rel, "package.json"))) {
+    const rel = join6("packages", entry.name);
+    if (existsSync6(join6(monorepoRoot, rel, "package.json"))) {
       map[entry.name] = rel;
     }
   }
@@ -660,7 +665,7 @@ function discoverMonorepoPackages(monorepoRoot) {
 function checkoutRootDir(repoRoot, checkout, env) {
   const root = resolveRootFromEnv(env, checkout.rootEnv, checkout.defaultRoot, repoRoot);
   const marker = checkout.marker ?? "package.json";
-  if (!existsSync5(join5(root, marker))) return null;
+  if (!existsSync6(join6(root, marker))) return null;
   return root;
 }
 function resolveFromCheckoutRoot(repoRoot, checkout, shortName, env) {
@@ -669,8 +674,8 @@ function resolveFromCheckoutRoot(repoRoot, checkout, shortName, env) {
   const packages = checkout.packages ?? (checkoutDiscoversUnderPackages(checkout) ? discoverMonorepoPackages(root) : {});
   const rel = packages[shortName];
   if (!rel) return null;
-  const abs = join5(root, rel);
-  if (!existsSync5(join5(abs, "package.json"))) return null;
+  const abs = join6(root, rel);
+  if (!existsSync6(join6(abs, "package.json"))) return null;
   return abs;
 }
 function resolvePackageOverride(repoRoot, cfg, env) {
@@ -678,10 +683,10 @@ function resolvePackageOverride(repoRoot, cfg, env) {
   if (!cfg.defaultRoot) return null;
   const root = resolveRootFromEnv(env, cfg.rootEnv, cfg.defaultRoot, repoRoot);
   const installPath = cfg.installPath ?? ".";
-  const abs = join5(root, installPath);
+  const abs = join6(root, installPath);
   const marker = cfg.marker ?? "package.json";
-  if (!existsSync5(join5(abs, marker))) return null;
-  if (cfg.requireBuilt && !existsSync5(join5(abs, cfg.requireBuilt))) return null;
+  if (!existsSync6(join6(abs, marker))) return null;
+  if (cfg.requireBuilt && !existsSync6(join6(abs, cfg.requireBuilt))) return null;
   return abs;
 }
 function resolveSiblingInstallPath(repoRoot, packageName, manifest, env = process.env) {
@@ -733,17 +738,17 @@ function createConsumerResolveFromManifest(options) {
     if (!pattern.test(packageName)) continue;
     if (seenFromGraph.has(packageName)) continue;
     const sibling = resolveSiblingInstallPath(options.repoRoot, packageName, manifest);
-    const resolve6 = options.resolveByPackage?.[packageName];
+    const resolve7 = options.resolveByPackage?.[packageName];
     if (sibling) {
-      extraTargets.push({ packageName, packageRoot: sibling, resolve: resolve6 });
+      extraTargets.push({ packageName, packageRoot: sibling, resolve: resolve7 });
       continue;
     }
-    const nm = join6(options.repoRoot, "node_modules", packageName, "package.json");
-    if (existsSync6(nm)) {
+    const nm = join7(options.repoRoot, "node_modules", packageName, "package.json");
+    if (existsSync7(nm)) {
       extraTargets.push({
         packageName,
-        packageRoot: join6(options.repoRoot, "node_modules", packageName),
-        resolve: resolve6
+        packageRoot: join7(options.repoRoot, "node_modules", packageName),
+        resolve: resolve7
       });
     }
   }
@@ -758,8 +763,8 @@ function createConsumerResolveFromManifest(options) {
 }
 
 // src/graph/discover.ts
-import { existsSync as existsSync7, readFileSync as readFileSync7 } from "fs";
-import { join as join7, resolve as resolve5 } from "path";
+import { existsSync as existsSync8, readFileSync as readFileSync8 } from "fs";
+import { join as join8, resolve as resolve6 } from "path";
 var DEFAULT_GRAPH_SCRIPTS = [
   "check:deps",
   "check:browser-graph",
@@ -777,15 +782,15 @@ var DEFAULT_DEPCRUISE_CONFIGS = [
   "tooling/dependency-cruiser.mjs"
 ];
 function resolveConsumerGraphPath(repoRoot) {
-  const root = resolve5(repoRoot);
+  const root = resolve6(repoRoot);
   for (const rel of CONSUMER_GRAPH_CANDIDATES) {
-    const path = join7(root, rel);
-    if (existsSync7(path)) return path;
+    const path = join8(root, rel);
+    if (existsSync8(path)) return path;
   }
   return null;
 }
 function loadConsumerGraphManifest(path) {
-  return JSON.parse(readFileSync7(path, "utf8"));
+  return JSON.parse(readFileSync8(path, "utf8"));
 }
 function mergeStringLists(...lists) {
   const out = [];
@@ -806,20 +811,20 @@ function knipMode(repo, desk) {
   return "if-present";
 }
 function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
-  const root = resolve5(repoRoot);
+  const root = resolve6(repoRoot);
   const repoGraphPath = resolveConsumerGraphPath(root);
   const repoGraph = explicitRepoGraph ?? (repoGraphPath ? loadConsumerGraphManifest(repoGraphPath) : null);
   const deskGraph = deskPolicy?.graph ?? null;
-  const pkgPath = join7(root, "package.json");
+  const pkgPath = join8(root, "package.json");
   let pkgScripts = {};
-  if (existsSync7(pkgPath)) {
-    const pkg = JSON.parse(readFileSync7(pkgPath, "utf8"));
+  if (existsSync8(pkgPath)) {
+    const pkg = JSON.parse(readFileSync8(pkgPath, "utf8"));
     pkgScripts = pkg.scripts ?? {};
   }
   const browserEntries = mergeStringLists(
     deskGraph?.browserEntries,
     repoGraph?.browserEntries
-  ).map((e) => resolve5(root, e));
+  ).map((e) => resolve6(root, e));
   const preferBrowser = repoGraph?.preferBrowser ?? deskGraph?.preferBrowser ?? true;
   const preferBrowserRootOnly = repoGraph?.preferBrowserRootOnly ?? deskGraph?.preferBrowserRootOnly ?? true;
   const resolveByPackage = {
@@ -830,7 +835,7 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
   const mergeRoots = (map) => {
     if (!map) return;
     for (const [name, rel] of Object.entries(map)) {
-      packageRoots[name] = resolve5(root, rel);
+      packageRoots[name] = resolve6(root, rel);
     }
   };
   mergeRoots(deskGraph?.packageRoots);
@@ -845,7 +850,7 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
     }
   }
   const knipConfigRel = repoGraph?.knipConfig ?? deskGraph?.knipConfig ?? null;
-  const knipConfig = knipConfigRel ? resolve5(root, knipConfigRel) : null;
+  const knipConfig = knipConfigRel ? resolve6(root, knipConfigRel) : null;
   const scriptNames = mergeStringLists(
     deskGraph?.scripts,
     repoGraph?.scripts,
@@ -854,7 +859,7 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
   const depCruise = mergeStringLists(
     typeof deskGraph?.dependencyCruiserConfig === "string" ? [deskGraph.dependencyCruiserConfig] : deskGraph?.dependencyCruiserConfig,
     typeof repoGraph?.dependencyCruiserConfig === "string" ? [repoGraph.dependencyCruiserConfig] : repoGraph?.dependencyCruiserConfig,
-    ...DEFAULT_DEPCRUISE_CONFIGS.map((c) => existsSync7(join7(root, c)) ? [c] : void 0)
+    ...DEFAULT_DEPCRUISE_CONFIGS.map((c) => existsSync8(join8(root, c)) ? [c] : void 0)
   );
   const hasCheckGraphScript = Boolean(pkgScripts["check:graph"]?.includes("foothold graph"));
   const optedIn = browserEntries.length > 0 || repoGraphPath != null || hasCheckGraphScript || scriptNames.some((name) => pkgScripts[name] != null) || depCruise.length > 0;
@@ -865,10 +870,10 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
     preferBrowserRootOnly,
     resolveByPackage,
     packageRoots,
-    knipConfig: knipConfig && existsSync7(knipConfig) ? knipConfig : null,
+    knipConfig: knipConfig && existsSync8(knipConfig) ? knipConfig : null,
     scripts: scriptNames.filter((name) => pkgScripts[name] != null),
     knip: knipMode(repoGraph, deskGraph),
-    dependencyCruiserConfig: depCruise.filter((c) => existsSync7(join7(root, c)))
+    dependencyCruiserConfig: depCruise.filter((c) => existsSync8(join8(root, c)))
   };
 }
 

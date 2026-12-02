@@ -1,4 +1,4 @@
-import { resolveConsumerScopesPath } from '../config/paths.js'
+import { resolveConsumerScopesPath } from '../config/consumer-scopes-path.js'
 
 export {
   createConsumerResolveFromManifest,

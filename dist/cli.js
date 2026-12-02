@@ -45,7 +45,7 @@ import {
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-DJ24N3ZP.js";
+} from "./chunk-4AHRO2T3.js";
 
 // src/auth/token-export-guard.ts
 function isAgentCapturedStdout(env = process.env) {

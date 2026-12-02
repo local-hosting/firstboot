@@ -9,6 +9,8 @@ export default defineConfig({
   dts: true,
   clean: false,
   external: ['vite'],
+  // Shim import.meta for CJS peer-resolve paths; packageRootDir stays off this graph.
+  shims: true,
   // Vite config bundler (esbuild externalize-deps) may `require()` this entry.
   outExtension({ format }) {
     return { js: format === 'cjs' ? '.cjs' : '.js' }

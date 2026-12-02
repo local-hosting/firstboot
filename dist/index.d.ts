@@ -94,6 +94,13 @@ declare function runConfigAudit(options: {
     depth?: number;
 }): ConfigAuditReport;
 
+/** User / desk-level scopes (one file for many sibling repos). */
+declare function userConsumerScopesCandidates(env?: NodeJS.ProcessEnv): string[];
+/** Walk parents for `<desk>/.github/foothold/` or `<desk>/foothold/` scopes. */
+declare function deskConsumerScopesCandidates(repoRoot: string, maxLevels?: number): string[];
+/** Resolve scopes: explicit → env → org-folder profile → desk walk-up → XDG → package.json → repo file. */
+declare function resolveConsumerScopesPath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string | null;
+
 declare function bundledExampleManifestPath(): string;
 declare function bundledExampleDependencyPolicyPath(): string;
 /** Walk parents for desk `dependency-policy.json` (sibling to consumer-scopes). */
@@ -103,12 +110,6 @@ declare function deskDependencyPolicyCandidates(repoRoot: string, maxLevels?: nu
 declare function resolveOrgScanConfigPath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string | null;
 declare function orgNamedDependencyPolicyCandidates(repoRoot: string, env?: NodeJS.ProcessEnv): string[];
 declare function resolveDependencyPolicyPath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string | null;
-/** User / desk-level scopes (one file for many sibling repos). */
-declare function userConsumerScopesCandidates(env?: NodeJS.ProcessEnv): string[];
-/** Walk parents for `<desk>/.github/foothold/` or `<desk>/foothold/` scopes. */
-declare function deskConsumerScopesCandidates(repoRoot: string, maxLevels?: number): string[];
-/** Resolve scopes: explicit → env → org-folder profile → desk walk-up → XDG → package.json → repo file. */
-declare function resolveConsumerScopesPath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string | null;
 declare function resolveNpmrcTemplatePath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string;
 declare function resolveYarnrcTemplatePath(repoRoot: string, env?: NodeJS.ProcessEnv, explicit?: string): string;
 
