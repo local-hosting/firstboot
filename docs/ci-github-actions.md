@@ -80,11 +80,18 @@ permissions:
 ```yaml
 permissions:
   contents: read
+  pull-requests: read   # PR body Cursor-footer check (optional but recommended)
 
 - uses: westlane/foothold/.github/actions/scan@<full-sha>
+  env:
+    # default: commit messages on merge-base(default)..HEAD + open PR body
+    # FOOTHOLD_SCAN_GIT_HISTORY: all   # refuse Cursor trailers anywhere on HEAD history
+    # FOOTHOLD_SCAN_PR: '0'            # skip PR body check
 ```
 
-Detects committed `secrets.GH_PAT`, `NPM_TOKEN`, duplicate install shims, etc.
+Detects committed `secrets.GH_PAT`, `NPM_TOKEN`, duplicate install shims, **Cursor attribution** in commit messages (`Co-authored-by: Cursor`, `Made-with: Cursor`) and PR bodies (`Made with [Cursor](https://cursor.com)`), etc.
+
+CLI: `foothold scan --git-history range|all|off` and `--no-pr`.
 
 ## Local desk
 

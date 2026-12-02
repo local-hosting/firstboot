@@ -28,6 +28,7 @@ import {
   resolveAdoptConfigEnv,
   resolveAdoptParent,
   resolveBrandScanEnv,
+  resolveCursorGitHistoryMode,
   resolveDepsPolicyEnv,
   resolveDeskRepoRoots,
   resolveOrgScanConfigPath,
@@ -44,7 +45,7 @@ import {
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-ZEMXSDQL.js";
+} from "./chunk-TBR4MUNC.js";
 
 // src/cli.ts
 import { copyFileSync, mkdirSync } from "fs";
@@ -76,7 +77,7 @@ async function main() {
   foothold install [--cwd path] [--dry-run] [--] [yarn-install-args...]
   foothold run [--literal-auth] [--cwd path] -- <command> [args...]
   foothold init [--cwd path] [--copy-examples]
-  foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--brand-scan file] [--staged] [--json]
+  foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--brand-scan file] [--staged] [--git-history range|all|off] [--no-pr] [--json]
   foothold adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
   foothold adopt --parent dir [--scopes file]... [--depth n] [--dependency semver] [--dry-run] [--force-scopes] [--portal]
   foothold doctor [--cwd path] [--clone] [--prove] [--json]
@@ -284,6 +285,8 @@ async function main() {
       const parent = option("--parent");
       const optConfig = option("--config");
       const optBrandScan = option("--brand-scan");
+      const gitHistoryFlag = option("--git-history");
+      const skipPr = flag("--no-pr");
       const envScan = resolveScanConfigEnv();
       const scanConfigPath = optConfig ? resolve(repoRoot(), optConfig) : envScan && existsSync(envScan) ? envScan : resolveOrgScanConfigPath(repoRoot(), process.env) ?? void 0;
       const depthRaw = option("--depth");
@@ -305,11 +308,16 @@ async function main() {
       } else if (brandEnvPath) {
         brandEnv.FOOTHOLD_BRAND_SCAN_PATH = brandEnvPath;
       }
+      if (skipPr) {
+        brandEnv.FOOTHOLD_SCAN_PR = "0";
+      }
       const brandScan = loadBrandScanForRepo(root, brandEnv);
       const summaries = scanManyRepos(roots, {
         staged,
         brandScan,
-        env: brandEnv
+        env: brandEnv,
+        cursorGitHistory: resolveCursorGitHistoryMode(brandEnv, gitHistoryFlag ?? void 0),
+        cursorPrBody: !skipPr
       });
       if (flag("--json")) {
         console.log(JSON.stringify({ summaries, brandScanEnabled: Boolean(brandScan) }, null, 2));

@@ -130,6 +130,13 @@ export {
   scanWorkflowPackageTokenPolicy,
 } from './scan/leaks.js'
 export {
+  cursorAttributionLineFindings,
+  resolveCursorGitHistoryMode,
+  scanGitCommitMessages,
+  scanOpenPullRequestAttribution,
+  scanPullRequestBody,
+} from './scan/cursor-attribution.js'
+export {
   loadBrandScanForRepo,
   loadBrandScanManifest,
   resolveBrandScanPath,

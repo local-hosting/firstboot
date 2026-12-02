@@ -1348,9 +1348,174 @@ function pathMatchesBrandScan(relPath, manifest) {
   return manifest.include.some((prefix) => path === prefix || path.startsWith(prefix));
 }
 
-// src/scan/leaks.ts
+// src/scan/cursor-attribution.ts
 import { execSync as execSync2 } from "child_process";
-import { existsSync as existsSync12, readdirSync as readdirSync4, readFileSync as readFileSync11, statSync } from "fs";
+import { existsSync as existsSync12, readFileSync as readFileSync11 } from "fs";
+var RULE = "cursor-attribution";
+var LINE_PATTERNS = [
+  {
+    re: /^Co-authored-by:\s*Cursor\b/i,
+    message: "Cursor Co-authored-by trailer (disable Agent Attribution; strip before push)"
+  },
+  {
+    re: /cursoragent@cursor\.com/i,
+    message: "Cursor agent email in commit/PR text"
+  },
+  {
+    re: /^Made-with:\s*Cursor\b/i,
+    message: "Made-with: Cursor trailer"
+  },
+  {
+    re: /^Made with\s+\[Cursor\]\(https:\/\/cursor\.com\)\s*$/i,
+    message: "Made with Cursor PR/commit footer"
+  },
+  {
+    re: /^Made with\s+Cursor\s*$/i,
+    message: "Made with Cursor PR/commit footer"
+  }
+];
+function cursorAttributionLineFindings(line) {
+  const trimmed = line.trimEnd();
+  const out = [];
+  for (const { re, message } of LINE_PATTERNS) {
+    if (re.test(trimmed)) {
+      out.push({ message, snippet: trimmed.slice(0, 120) });
+    }
+  }
+  return out;
+}
+function findingsFromText(repoRoot, path, text) {
+  const findings = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    for (const hit of cursorAttributionLineFindings(lines[i])) {
+      findings.push({
+        rule: RULE,
+        repoRoot,
+        path,
+        line: i + 1,
+        snippet: hit.snippet,
+        message: hit.message
+      });
+    }
+  }
+  return findings;
+}
+function gitOk(repoRoot, args) {
+  try {
+    return execSync2(`git ${args}`, {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"]
+    }).trim();
+  } catch {
+    return void 0;
+  }
+}
+function resolveRangeSpec(repoRoot) {
+  for (const base of ["origin/main", "origin/master", "main", "master"]) {
+    if (!gitOk(repoRoot, `rev-parse --verify ${base}`)) continue;
+    const mb = gitOk(repoRoot, `merge-base ${base} HEAD`);
+    if (!mb) continue;
+    return `${mb}..HEAD`;
+  }
+  return "";
+}
+function scanGitCommitMessages(repoRoot, options = {}) {
+  const mode = options.mode ?? "range";
+  if (mode === "off") return [];
+  if (!gitOk(repoRoot, "rev-parse --git-dir")) return [];
+  const logArgs = mode === "all" ? `log --format=%H%x00%B%x00 HEAD` : (() => {
+    const range = resolveRangeSpec(repoRoot);
+    return range ? `log --format=%H%x00%B%x00 ${range}` : `log --format=%H%x00%B%x00 -n 32 HEAD`;
+  })();
+  const out = gitOk(repoRoot, logArgs);
+  if (!out) return [];
+  const findings = [];
+  const parts = out.split("\0").filter((p) => p.length > 0);
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const sha = parts[i].trim();
+    const body = parts[i + 1] ?? "";
+    if (!sha || sha.length < 7) continue;
+    findings.push(...findingsFromText(repoRoot, `git:commit:${sha.slice(0, 12)}`, body));
+  }
+  return findings;
+}
+function scanPullRequestBody(input) {
+  return findingsFromText(input.repoRoot, input.pathLabel, input.body);
+}
+function readEventPullRequestBody(env) {
+  const path = env.GITHUB_EVENT_PATH;
+  if (!path || !existsSync12(path)) return null;
+  try {
+    const event = JSON.parse(readFileSync11(path, "utf8"));
+    const pr = event.pull_request;
+    if (!pr) return null;
+    return { number: pr.number, body: pr.body ?? void 0 };
+  } catch {
+    return null;
+  }
+}
+function fetchPrBodyViaGh(repoRoot, env) {
+  const repo = env.GITHUB_REPOSITORY;
+  const event = readEventPullRequestBody(env);
+  const n = event?.number ?? (env.FOOTHOLD_SCAN_PR_NUMBER ? Number(env.FOOTHOLD_SCAN_PR_NUMBER) : NaN);
+  try {
+    if (Number.isFinite(n) && n > 0) {
+      const args = repo ? `pr view ${n} -R ${repo} --json body,number` : `pr view ${n} --json body,number`;
+      const raw2 = execSync2(`gh ${args}`, {
+        cwd: repoRoot,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        env
+      });
+      const parsed2 = JSON.parse(raw2);
+      return {
+        label: `pull/${parsed2.number ?? n}`,
+        body: parsed2.body ?? ""
+      };
+    }
+    const raw = execSync2("gh pr view --json body,number", {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      env
+    });
+    const parsed = JSON.parse(raw);
+    if (!parsed.number) return null;
+    return { label: `pull/${parsed.number}`, body: parsed.body ?? "" };
+  } catch {
+    return null;
+  }
+}
+function scanOpenPullRequestAttribution(repoRoot, env = process.env) {
+  if (env.FOOTHOLD_SCAN_PR === "0" || env.FOOTHOLD_SCAN_PR === "false") return [];
+  const fromEvent = readEventPullRequestBody(env);
+  if (fromEvent?.body != null && fromEvent.number) {
+    return scanPullRequestBody({
+      repoRoot,
+      body: fromEvent.body,
+      pathLabel: `pull/${fromEvent.number}`
+    });
+  }
+  const viaGh = fetchPrBodyViaGh(repoRoot, env);
+  if (!viaGh) return [];
+  return scanPullRequestBody({
+    repoRoot,
+    body: viaGh.body,
+    pathLabel: viaGh.label
+  });
+}
+function resolveCursorGitHistoryMode(env = process.env, cliMode) {
+  const raw = (cliMode ?? env.FOOTHOLD_SCAN_GIT_HISTORY ?? "range").toLowerCase();
+  if (raw === "0" || raw === "false" || raw === "off") return "off";
+  if (raw === "all" || raw === "full" || raw === "1" || raw === "true") return "all";
+  return "range";
+}
+
+// src/scan/leaks.ts
+import { execSync as execSync3 } from "child_process";
+import { existsSync as existsSync13, readdirSync as readdirSync4, readFileSync as readFileSync12, statSync } from "fs";
 import { join as join12, relative as relative3 } from "path";
 
 // src/scan/patterns.ts
@@ -1538,7 +1703,7 @@ function scanTextContent(repoRoot, relPath, content, brandScan) {
 }
 function gitLsFiles(repoRoot) {
   try {
-    const out = execSync2("git ls-files -z", {
+    const out = execSync3("git ls-files -z", {
       cwd: repoRoot,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"]
@@ -1550,7 +1715,7 @@ function gitLsFiles(repoRoot) {
 }
 function gitStagedPaths(repoRoot) {
   try {
-    const out = execSync2("git diff --cached --name-only --diff-filter=ACM -z", {
+    const out = execSync3("git diff --cached --name-only --diff-filter=ACM -z", {
       cwd: repoRoot,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"]
@@ -1563,7 +1728,7 @@ function gitStagedPaths(repoRoot) {
 function gitStagedAddedLines(repoRoot) {
   const rows = [];
   try {
-    const diff = execSync2("git diff --cached --diff-filter=ACM -U0", {
+    const diff = execSync3("git diff --cached --diff-filter=ACM -U0", {
       cwd: repoRoot,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"]
@@ -1618,7 +1783,7 @@ function scanRepoForLeaks(options) {
     const fallback = [".npmrc", "consumer.npmrc.template", ".yarnrc.yml", ".env", ".env.example"];
     for (const name of fallback) {
       const abs = join12(repoRoot, name);
-      if (existsSync12(abs)) paths.push(name);
+      if (existsSync13(abs)) paths.push(name);
     }
   }
   for (const rel of paths) {
@@ -1640,7 +1805,7 @@ function scanRepoForLeaks(options) {
     }
     if (forbidden) continue;
     const abs = join12(repoRoot, rel);
-    if (!existsSync12(abs)) continue;
+    if (!existsSync13(abs)) continue;
     let size = 0;
     try {
       size = statSync(abs).size;
@@ -1650,7 +1815,7 @@ function scanRepoForLeaks(options) {
     if (size > MAX_FILE_BYTES) continue;
     let content;
     try {
-      content = readFileSync11(abs, "utf8");
+      content = readFileSync12(abs, "utf8");
     } catch {
       continue;
     }
@@ -1658,11 +1823,17 @@ function scanRepoForLeaks(options) {
     filesScanned++;
     findings.push(...scanTextContent(repoRoot, rel, content, brandScan));
   }
+  const env = options.env ?? process.env;
+  const historyMode = options.cursorGitHistory ?? resolveCursorGitHistoryMode(env);
+  findings.push(...scanGitCommitMessages(repoRoot, { mode: historyMode }));
+  if (options.cursorPrBody !== false) {
+    findings.push(...scanOpenPullRequestAttribution(repoRoot, env));
+  }
   return { repoRoot, findings, filesScanned };
 }
 function discoverGitRepos(parentDir, depth = 1) {
   const roots = [];
-  if (existsSync12(join12(parentDir, ".git"))) {
+  if (existsSync13(join12(parentDir, ".git"))) {
     roots.push(parentDir);
   }
   const walk = (dir, remaining) => {
@@ -1675,7 +1846,7 @@ function discoverGitRepos(parentDir, depth = 1) {
     }
     for (const name of entries) {
       const child = join12(dir, name);
-      if (existsSync12(join12(child, ".git"))) {
+      if (existsSync13(join12(child, ".git"))) {
         roots.push(child);
       } else if (remaining > 0) {
         walk(child, remaining - 1);
@@ -1691,20 +1862,22 @@ function scanManyRepos(repoRoots, options = {}) {
       repoRoot,
       staged: options.staged,
       brandScan: options.brandScan,
-      env: options.env
+      env: options.env,
+      cursorGitHistory: options.cursorGitHistory,
+      cursorPrBody: options.cursorPrBody
     })
   );
 }
 function scanWorkflowPackageTokenPolicy(repoRoot) {
   const workflowsDir = join12(repoRoot, ".github/workflows");
-  if (!existsSync12(workflowsDir)) {
+  if (!existsSync13(workflowsDir)) {
     return [];
   }
   const findings = [];
   for (const name of readdirSync4(workflowsDir)) {
     if (!/\.ya?ml$/i.test(name)) continue;
     const rel = `.github/workflows/${name}`;
-    const content = readFileSync11(join12(workflowsDir, name), "utf8");
+    const content = readFileSync12(join12(workflowsDir, name), "utf8");
     findings.push(...scanTextContent(repoRoot, rel, content, null));
   }
   return findings.filter((f) => f.rule === "workflow-package-token-secret");
@@ -1731,10 +1904,10 @@ ${label}`);
 }
 
 // src/scan/config.ts
-import { existsSync as existsSync13, readFileSync as readFileSync12 } from "fs";
+import { existsSync as existsSync14, readFileSync as readFileSync13 } from "fs";
 import { dirname as dirname4, resolve as resolve9 } from "path";
 function loadOrgScanConfig(path) {
-  const raw = JSON.parse(readFileSync12(path, "utf8"));
+  const raw = JSON.parse(readFileSync13(path, "utf8"));
   if (!Array.isArray(raw.roots) || raw.roots.length === 0) {
     throw new Error('scan config requires non-empty "roots" array');
   }
@@ -1747,7 +1920,7 @@ function resolveRootsFromConfig(configPath) {
   const repoRoots = /* @__PURE__ */ new Set();
   for (const root of config.roots) {
     const abs = root.startsWith("~") ? resolve9(process.env.HOME ?? "", root.slice(1)) : resolve9(base, root);
-    if (!existsSync13(abs)) {
+    if (!existsSync14(abs)) {
       console.warn(`scan config: skipping missing root ${abs}`);
       continue;
     }
@@ -1759,7 +1932,7 @@ function resolveRootsFromConfig(configPath) {
 }
 
 // src/config/desk.ts
-import { existsSync as existsSync14 } from "fs";
+import { existsSync as existsSync15 } from "fs";
 import { dirname as dirname5, join as join13, resolve as resolve10 } from "path";
 var DESK_MARKERS = [
   "consumer-scopes.json",
@@ -1771,7 +1944,7 @@ function findDeskFootholdDir(repoRoot, maxLevels = 12) {
   for (let i = 0; i < maxLevels; i++) {
     for (const rel of [".github/foothold", "foothold"]) {
       const desk = join13(dir, rel);
-      if (DESK_MARKERS.some((name) => existsSync14(join13(desk, name)))) {
+      if (DESK_MARKERS.some((name) => existsSync15(join13(desk, name)))) {
         return desk;
       }
     }
@@ -1824,7 +1997,7 @@ function auditRepoConfigShadowing(repoRoot) {
     return { repoRoot, deskDir: null, warnings };
   }
   for (const rel of SHADOW_PATHS) {
-    if (existsSync14(join13(repoRoot, rel))) {
+    if (existsSync15(join13(repoRoot, rel))) {
       warnings.push(`redundant ${rel} \u2014 desk SSoT: ${deskDir}`);
     }
   }
@@ -1870,9 +2043,9 @@ function runConfigAudit(options) {
 }
 
 // src/deps/policy.ts
-import { readFileSync as readFileSync13 } from "fs";
+import { readFileSync as readFileSync14 } from "fs";
 function loadDependencyPolicyManifest(path) {
-  return JSON.parse(readFileSync13(path, "utf8"));
+  return JSON.parse(readFileSync14(path, "utf8"));
 }
 function loadDependencyPolicyForRepo(repoRoot, env = process.env, explicitPath) {
   const path = resolveDependencyPolicyPath(repoRoot, env, explicitPath);
@@ -1884,12 +2057,12 @@ function exampleDependencyPolicyPath() {
 }
 
 // src/bootstrap/yarnrc.ts
-import { existsSync as existsSync17, readFileSync as readFileSync14, writeFileSync as writeFileSync5 } from "fs";
+import { existsSync as existsSync18, readFileSync as readFileSync15, writeFileSync as writeFileSync5 } from "fs";
 import { join as join15 } from "path";
 import { parse as parse3, stringify as stringify3 } from "yaml";
 
 // src/bootstrap/copy.ts
-import { copyFileSync, existsSync as existsSync16, mkdirSync as mkdirSync3 } from "fs";
+import { copyFileSync, existsSync as existsSync17, mkdirSync as mkdirSync3 } from "fs";
 import { join as join14 } from "path";
 var BOOTSTRAP_FILES = ["resolve-cli.mjs", "run.mjs", "yarn-wrap.cjs"];
 var FOOTHOLD_YARN_PATH = "scripts/foothold/yarn-wrap.cjs";
@@ -1906,7 +2079,7 @@ function copyBootstrapScripts(repoRoot) {
   for (const name of BOOTSTRAP_FILES) {
     const src = join14(srcDir, name);
     const dest = join14(destDir, name);
-    if (!existsSync16(src)) {
+    if (!existsSync17(src)) {
       throw new Error(`foothold bootstrap missing: ${src}`);
     }
     copyFileSync(src, dest);
@@ -1918,10 +2091,10 @@ function copyBootstrapScripts(repoRoot) {
 // src/bootstrap/yarnrc.ts
 function ensureFootholdYarnPath(repoRoot) {
   const yarnrcPath = join15(repoRoot, ".yarnrc.yml");
-  if (!existsSync17(yarnrcPath)) {
+  if (!existsSync18(yarnrcPath)) {
     return { updated: false };
   }
-  const raw = readFileSync14(yarnrcPath, "utf8");
+  const raw = readFileSync15(yarnrcPath, "utf8");
   const doc = raw.trim() ? parse3(raw) : {};
   if (doc.yarnPath === FOOTHOLD_YARN_PATH) {
     return { updated: false };
@@ -1941,7 +2114,7 @@ var POLICY_BLOCKS = [
 ];
 
 // src/deps/consumer-npm-resolutions.ts
-import { existsSync as existsSync18, readFileSync as readFileSync15, writeFileSync as writeFileSync6 } from "fs";
+import { existsSync as existsSync19, readFileSync as readFileSync16, writeFileSync as writeFileSync6 } from "fs";
 import { join as join16 } from "path";
 var DEFAULT_RELATIVE_PATH = join16("scripts", "consumer-npm-resolutions.json");
 function consumerNpmResolutionsPath(repoRoot) {
@@ -1951,8 +2124,8 @@ function alignConsumerNpmResolutionsFile(repoRoot, policy, options = {}) {
   const pins = policy.consumerNpmResolutions;
   if (!pins || Object.keys(pins).length === 0) return [];
   const filePath = consumerNpmResolutionsPath(repoRoot);
-  if (!existsSync18(filePath)) return [];
-  const before = JSON.parse(readFileSync15(filePath, "utf8"));
+  if (!existsSync19(filePath)) return [];
+  const before = JSON.parse(readFileSync16(filePath, "utf8"));
   const after = { ...before };
   const changes = [];
   for (const [pkg, spec] of Object.entries(pins)) {
@@ -1975,7 +2148,7 @@ function alignConsumerNpmResolutionsFile(repoRoot, policy, options = {}) {
 }
 
 // src/deps/align.ts
-import { existsSync as existsSync19, readFileSync as readFileSync16, readdirSync as readdirSync5, writeFileSync as writeFileSync7 } from "fs";
+import { existsSync as existsSync20, readFileSync as readFileSync17, readdirSync as readdirSync5, writeFileSync as writeFileSync7 } from "fs";
 import { join as join17, relative as relative4, resolve as resolve12 } from "path";
 function workspaceGlobRoots(repoRoot, pkg) {
   const patterns = [];
@@ -1989,36 +2162,36 @@ function workspaceGlobRoots(repoRoot, pkg) {
     }
     const base = pattern.split("*")[0]?.replace(/\/$/, "") ?? "";
     const parent = resolve12(repoRoot, base || ".");
-    if (!existsSync19(parent)) continue;
+    if (!existsSync20(parent)) continue;
     for (const entry of readdirSync5(parent, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const hit = join17(parent, entry.name, "package.json");
-      if (existsSync19(hit)) roots.add(join17(parent, entry.name));
+      if (existsSync20(hit)) roots.add(join17(parent, entry.name));
     }
   }
-  if (roots.size === 0 && existsSync19(join17(repoRoot, "packages"))) {
+  if (roots.size === 0 && existsSync20(join17(repoRoot, "packages"))) {
     for (const entry of readdirSync5(join17(repoRoot, "packages"), { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const hit = join17(repoRoot, "packages", entry.name, "package.json");
-      if (existsSync19(hit)) roots.add(join17(repoRoot, "packages", entry.name));
+      if (existsSync20(hit)) roots.add(join17(repoRoot, "packages", entry.name));
     }
   }
   return [...roots];
 }
 function listPackageJsonPaths(repoRoot, options = {}) {
   const rootPkg = join17(repoRoot, "package.json");
-  if (!existsSync19(rootPkg)) return [];
+  if (!existsSync20(rootPkg)) return [];
   const paths = [rootPkg];
   if (!options.includeWorkspaces) return paths;
   let pkg = {};
   try {
-    pkg = JSON.parse(readFileSync16(rootPkg, "utf8"));
+    pkg = JSON.parse(readFileSync17(rootPkg, "utf8"));
   } catch {
     return paths;
   }
   for (const dir of workspaceGlobRoots(repoRoot, pkg)) {
     const pkgPath = join17(dir, "package.json");
-    if (existsSync19(pkgPath) && !paths.includes(pkgPath)) paths.push(pkgPath);
+    if (existsSync20(pkgPath) && !paths.includes(pkgPath)) paths.push(pkgPath);
   }
   return paths;
 }
@@ -2027,7 +2200,7 @@ function blockAlwaysMerges(block) {
 }
 function planAlignPackageJson(pkgPath, policy) {
   const onlyIfPresent = policy.onlyIfPresent !== false;
-  const pkg = JSON.parse(readFileSync16(pkgPath, "utf8"));
+  const pkg = JSON.parse(readFileSync17(pkgPath, "utf8"));
   const changes = [];
   const file = pkgPath;
   for (const block of POLICY_BLOCKS) {
@@ -2050,7 +2223,7 @@ function planAlignPackageJson(pkgPath, policy) {
 }
 function applyAlignPackageJson(pkgPath, policy, changes) {
   if (changes.length === 0) return;
-  const pkg = JSON.parse(readFileSync16(pkgPath, "utf8"));
+  const pkg = JSON.parse(readFileSync17(pkgPath, "utf8"));
   const relChanges = changes.filter((c) => c.file === pkgPath);
   for (const change of relChanges) {
     const block = change.block;
@@ -2149,7 +2322,7 @@ function formatDepAlignReport(report, dryRun) {
 }
 
 // src/deps/sync.ts
-import { existsSync as existsSync20 } from "fs";
+import { existsSync as existsSync21 } from "fs";
 import { resolve as resolve13 } from "path";
 function resolveDepsSyncRepos(options) {
   const { repoRoots } = resolveDeskRepoRoots(options.cwd, {
@@ -2168,7 +2341,7 @@ function runDepsSync(options) {
     process.env,
     explicitPolicy
   );
-  if (explicitPolicy && !existsSync20(explicitPolicy)) {
+  if (explicitPolicy && !existsSync21(explicitPolicy)) {
     throw new Error(`policy file missing: ${explicitPolicy}`);
   }
   const policy = explicitPolicy != null ? loadDependencyPolicyManifest(explicitPolicy) : manifest;
@@ -2191,7 +2364,7 @@ function runDepsSync(options) {
 }
 
 // src/graph/discover.ts
-import { existsSync as existsSync21, readFileSync as readFileSync17 } from "fs";
+import { existsSync as existsSync22, readFileSync as readFileSync18 } from "fs";
 import { join as join18, resolve as resolve14 } from "path";
 var DEFAULT_GRAPH_SCRIPTS = [
   "check:deps",
@@ -2213,12 +2386,12 @@ function resolveConsumerGraphPath(repoRoot) {
   const root = resolve14(repoRoot);
   for (const rel of CONSUMER_GRAPH_CANDIDATES) {
     const path = join18(root, rel);
-    if (existsSync21(path)) return path;
+    if (existsSync22(path)) return path;
   }
   return null;
 }
 function loadConsumerGraphManifest(path) {
-  return JSON.parse(readFileSync17(path, "utf8"));
+  return JSON.parse(readFileSync18(path, "utf8"));
 }
 function mergeStringLists(...lists) {
   const out = [];
@@ -2245,8 +2418,8 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
   const deskGraph = deskPolicy?.graph ?? null;
   const pkgPath = join18(root, "package.json");
   let pkgScripts = {};
-  if (existsSync21(pkgPath)) {
-    const pkg = JSON.parse(readFileSync17(pkgPath, "utf8"));
+  if (existsSync22(pkgPath)) {
+    const pkg = JSON.parse(readFileSync18(pkgPath, "utf8"));
     pkgScripts = pkg.scripts ?? {};
   }
   const browserEntries = mergeStringLists(
@@ -2287,7 +2460,7 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
   const depCruise = mergeStringLists(
     typeof deskGraph?.dependencyCruiserConfig === "string" ? [deskGraph.dependencyCruiserConfig] : deskGraph?.dependencyCruiserConfig,
     typeof repoGraph?.dependencyCruiserConfig === "string" ? [repoGraph.dependencyCruiserConfig] : repoGraph?.dependencyCruiserConfig,
-    ...DEFAULT_DEPCRUISE_CONFIGS.map((c) => existsSync21(join18(root, c)) ? [c] : void 0)
+    ...DEFAULT_DEPCRUISE_CONFIGS.map((c) => existsSync22(join18(root, c)) ? [c] : void 0)
   );
   const hasCheckGraphScript = Boolean(pkgScripts["check:graph"]?.includes("foothold graph"));
   const optedIn = browserEntries.length > 0 || repoGraphPath != null || hasCheckGraphScript || scriptNames.some((name) => pkgScripts[name] != null) || depCruise.length > 0;
@@ -2298,26 +2471,26 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
     preferBrowserRootOnly,
     resolveByPackage,
     packageRoots,
-    knipConfig: knipConfig && existsSync21(knipConfig) ? knipConfig : null,
+    knipConfig: knipConfig && existsSync22(knipConfig) ? knipConfig : null,
     scripts: scriptNames.filter((name) => pkgScripts[name] != null),
     knip: knipMode(repoGraph, deskGraph),
-    dependencyCruiserConfig: depCruise.filter((c) => existsSync21(join18(root, c)))
+    dependencyCruiserConfig: depCruise.filter((c) => existsSync22(join18(root, c)))
   };
 }
 
 // src/graph/browser-source-graph.ts
-import { existsSync as existsSync24, readFileSync as readFileSync21 } from "fs";
+import { existsSync as existsSync25, readFileSync as readFileSync22 } from "fs";
 import { dirname as dirname8, join as join21, resolve as resolve17 } from "path";
 
 // src/vite/resolver/portaled-package-root.ts
-import { existsSync as existsSync22, readFileSync as readFileSync18, realpathSync as realpathSync2 } from "fs";
+import { existsSync as existsSync23, readFileSync as readFileSync19, realpathSync as realpathSync2 } from "fs";
 import { basename as basename3, dirname as dirname6, resolve as resolve15 } from "path";
 
 // src/vite/resolver/package-export-resolve.ts
-import { readFileSync as readFileSync19 } from "fs";
+import { readFileSync as readFileSync20 } from "fs";
 import { join as join19 } from "path";
 function readExports(packageRoot) {
-  const pkg = JSON.parse(readFileSync19(join19(packageRoot, "package.json"), "utf8"));
+  const pkg = JSON.parse(readFileSync20(join19(packageRoot, "package.json"), "utf8"));
   return pkg.exports ?? {};
 }
 function pickPackageExportTarget(entry, options = {}) {
@@ -2437,7 +2610,7 @@ function resolvePackageExport(target, specifier, skipSpecifiers) {
 }
 
 // src/vite/resolver/consumer-peer-resolve.ts
-import { existsSync as existsSync23, readFileSync as readFileSync20 } from "fs";
+import { existsSync as existsSync24, readFileSync as readFileSync21 } from "fs";
 import { createRequire } from "module";
 import { dirname as dirname7, join as join20, resolve as resolve16, sep } from "path";
 import { fileURLToPath as fileURLToPath2, pathToFileURL } from "url";
@@ -2452,7 +2625,7 @@ function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 }
 function resolveExistingModulePath(candidate) {
-  if (existsSync24(candidate)) return candidate;
+  if (existsSync25(candidate)) return candidate;
   const tries = [
     `${candidate}.ts`,
     `${candidate}.tsx`,
@@ -2464,7 +2637,7 @@ function resolveExistingModulePath(candidate) {
     join21(candidate, "index.browser.ts")
   ];
   for (const path of tries) {
-    if (existsSync24(path)) return path;
+    if (existsSync25(path)) return path;
   }
   return null;
 }
@@ -2477,7 +2650,7 @@ function findPackageJson(fromFile) {
   let dir = dirname8(fromFile);
   for (let i = 0; i < 24; i++) {
     const candidate = join21(dir, "package.json");
-    if (existsSync24(candidate)) return candidate;
+    if (existsSync25(candidate)) return candidate;
     const parent = dirname8(dir);
     if (parent === dir) break;
     dir = parent;
@@ -2498,7 +2671,7 @@ function resolvePackageImport(fromFile, specifier) {
   if (!specifier.startsWith("#")) return null;
   const pkgPath = findPackageJson(fromFile);
   if (!pkgPath) return null;
-  const manifest = JSON.parse(readFileSync21(pkgPath, "utf8"));
+  const manifest = JSON.parse(readFileSync22(pkgPath, "utf8"));
   const importsMap = manifest.imports;
   if (!importsMap) return null;
   const pkgDir = dirname8(pkgPath);
@@ -2540,7 +2713,7 @@ function findInstalledPackageRoot(fromFile, packageName) {
   let dir = dirname8(fromFile);
   for (let i = 0; i < 32; i++) {
     const candidate = join21(dir, "node_modules", packageName, "package.json");
-    if (existsSync24(candidate)) return dirname8(candidate);
+    if (existsSync25(candidate)) return dirname8(candidate);
     const parent = dirname8(dir);
     if (parent === dir) break;
     dir = parent;
@@ -2579,20 +2752,20 @@ function browserSiblingPath(filePath) {
   }
   if (normalized.includes(".node.")) {
     const twin = filePath.replace(".node.", ".browser.");
-    return existsSync24(twin) ? twin : null;
+    return existsSync25(twin) ? twin : null;
   }
   if (normalized.endsWith("/index.ts") || normalized.endsWith("/index.tsx")) {
     const twin = filePath.replace(/index\.tsx?$/, "index.browser.ts");
-    return existsSync24(twin) ? twin : null;
+    return existsSync25(twin) ? twin : null;
   }
   if (normalized.endsWith(".ts") || normalized.endsWith(".tsx")) {
     const twin = filePath.replace(/\.tsx?$/, ".browser.ts");
-    return existsSync24(twin) ? twin : null;
+    return existsSync25(twin) ? twin : null;
   }
   return null;
 }
 function collectRuntimeSpecs(filePath) {
-  const text = stripComments(readFileSync21(filePath, "utf8"));
+  const text = stripComments(readFileSync22(filePath, "utf8"));
   const specs = [];
   for (const line of text.split("\n")) {
     if (TYPE_ONLY_RE.test(line.trim())) continue;
@@ -2663,7 +2836,7 @@ function checkBrowserSourceGraph(entryPaths, options = {}) {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   for (const entry of entryPaths) {
     const abs = resolve17(entry);
-    if (!existsSync24(abs)) {
+    if (!existsSync25(abs)) {
       violations.push({
         file: abs,
         spec: entry,
@@ -2683,12 +2856,12 @@ function formatBrowserGraphViolations(violations) {
 }
 
 // src/graph/check.ts
-import { existsSync as existsSync26, readFileSync as readFileSync23 } from "fs";
+import { existsSync as existsSync27, readFileSync as readFileSync24 } from "fs";
 import { join as join23, resolve as resolve19 } from "path";
 import { spawnSync as spawnSync2 } from "child_process";
 
 // src/graph/typecheck-parity.ts
-import { existsSync as existsSync25, readFileSync as readFileSync22, readdirSync as readdirSync6 } from "fs";
+import { existsSync as existsSync26, readFileSync as readFileSync23, readdirSync as readdirSync6 } from "fs";
 import { join as join22, resolve as resolve18 } from "path";
 var DEFAULT_VITEST_CONFIGS = [
   "conf/vitest.config.ts",
@@ -2724,7 +2897,7 @@ function mergePolicy(manifest) {
 }
 function resolveConfigFiles(repoRoot, rels, defaults) {
   const candidates = rels?.length ? rels : [...defaults];
-  return candidates.map((rel) => resolve18(repoRoot, rel)).filter((path) => existsSync25(path));
+  return candidates.map((rel) => resolve18(repoRoot, rel)).filter((path) => existsSync26(path));
 }
 function readTsconfigPathKeys(repoRoot, tsconfigFiles) {
   const files = resolveConfigFiles(repoRoot, tsconfigFiles, DEFAULT_TSCONFIG_BASE);
@@ -2732,7 +2905,7 @@ function readTsconfigPathKeys(repoRoot, tsconfigFiles) {
   for (const file of files) {
     let json;
     try {
-      json = JSON.parse(readFileSync22(file, "utf8"));
+      json = JSON.parse(readFileSync23(file, "utf8"));
     } catch {
       continue;
     }
@@ -2754,7 +2927,7 @@ function extractVitestScopedPackages(repoRoot, vitestFiles) {
     /['"](@[\w.-]+\/[\w.-]+)['"]/g
   ];
   for (const file of files) {
-    const text = readFileSync22(file, "utf8");
+    const text = readFileSync23(file, "utf8");
     for (const re of patterns) {
       re.lastIndex = 0;
       let match;
@@ -2769,27 +2942,27 @@ function extractVitestScopedPackages(repoRoot, vitestFiles) {
 function workspacePackageNames(repoRoot) {
   const names = /* @__PURE__ */ new Set();
   const pkgPath = join22(repoRoot, "package.json");
-  if (!existsSync25(pkgPath)) return names;
-  const pkg = JSON.parse(readFileSync22(pkgPath, "utf8"));
+  if (!existsSync26(pkgPath)) return names;
+  const pkg = JSON.parse(readFileSync23(pkgPath, "utf8"));
   const patterns = Array.isArray(pkg.workspaces) ? pkg.workspaces : pkg.workspaces?.packages ?? [];
   for (const pattern of patterns) {
     const base = pattern.replace(/\/?\*$/, "").replace(/\/\*\*$/, "");
     const abs = join22(repoRoot, base);
-    if (!existsSync25(abs)) continue;
+    if (!existsSync26(abs)) continue;
     let entries = [];
     try {
       entries = readdirSync6(abs, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join22(abs, d.name));
     } catch {
       continue;
     }
-    if (entries.length === 0 && existsSync25(join22(abs, "package.json"))) {
+    if (entries.length === 0 && existsSync26(join22(abs, "package.json"))) {
       entries = [abs];
     }
     for (const dir of entries) {
       const child = join22(dir, "package.json");
-      if (!existsSync25(child)) continue;
+      if (!existsSync26(child)) continue;
       try {
-        const childPkg = JSON.parse(readFileSync22(child, "utf8"));
+        const childPkg = JSON.parse(readFileSync23(child, "utf8"));
         if (childPkg.name) names.add(childPkg.name);
       } catch {
       }
@@ -2800,7 +2973,7 @@ function workspacePackageNames(repoRoot) {
 function nodeModulesPackageExists(repoRoot, packageName) {
   const [scope, name] = packageName.split("/");
   if (!scope?.startsWith("@") || !name) return false;
-  return existsSync25(join22(repoRoot, "node_modules", scope, name));
+  return existsSync26(join22(repoRoot, "node_modules", scope, name));
 }
 function checkTypecheckInstallParity(repoRoot, graphCfg, manifest) {
   const root = resolve18(repoRoot);
@@ -2825,7 +2998,7 @@ function checkTypecheckInstallParity(repoRoot, graphCfg, manifest) {
     if (workspaceNames.has(pkg)) continue;
     const rootPath = packageRoots[pkg];
     if (rootPath) {
-      if (!existsSync25(rootPath) && !isRegistryOnlyConsumerEnv()) {
+      if (!existsSync26(rootPath) && !isRegistryOnlyConsumerEnv()) {
         violations.push({
           code: "package-root-path-missing",
           package: pkg,
@@ -2894,10 +3067,10 @@ function runKnip(repoRoot, knip, knipConfig, run, env) {
     return step("knip", "skipped", true, "disabled by policy");
   }
   const pkgPath = join23(repoRoot, "package.json");
-  if (!existsSync26(pkgPath)) {
+  if (!existsSync27(pkgPath)) {
     return step("knip", "skipped", true, "no package.json");
   }
-  const pkg = JSON.parse(readFileSync23(pkgPath, "utf8"));
+  const pkg = JSON.parse(readFileSync24(pkgPath, "utf8"));
   const scripts = pkg.scripts ?? {};
   const cmd = scripts["audit:redundancy"] ? "audit:redundancy" : scripts.knip ? "knip" : null;
   if (!cmd && !knipConfig) {
@@ -2987,9 +3160,9 @@ function runGraphCheck(repoRoot, options = {}) {
   }
   for (const configRel of cfg.dependencyCruiserConfig) {
     const configAbs = join23(root, configRel);
-    if (!existsSync26(configAbs)) continue;
-    const hasScript = existsSync26(join23(root, "package.json"));
-    const pkg = hasScript ? JSON.parse(readFileSync23(join23(root, "package.json"), "utf8")) : { scripts: {} };
+    if (!existsSync27(configAbs)) continue;
+    const hasScript = existsSync27(join23(root, "package.json"));
+    const pkg = hasScript ? JSON.parse(readFileSync24(join23(root, "package.json"), "utf8")) : { scripts: {} };
     if (pkg.scripts?.["check:deps"]) {
       continue;
     }
@@ -3066,7 +3239,7 @@ ${formatGraphCheckReport(repo)}`);
 }
 
 // src/adopt/config.ts
-import { existsSync as existsSync27, readFileSync as readFileSync24 } from "fs";
+import { existsSync as existsSync28, readFileSync as readFileSync25 } from "fs";
 import { dirname as dirname10, resolve as resolve20 } from "path";
 function expandPath(raw, baseDir) {
   if (raw.startsWith("~/")) {
@@ -3078,7 +3251,7 @@ function expandPath(raw, baseDir) {
   return resolve20(baseDir, raw);
 }
 function loadAdoptConfig(path) {
-  const raw = JSON.parse(readFileSync24(path, "utf8"));
+  const raw = JSON.parse(readFileSync25(path, "utf8"));
   if (!Array.isArray(raw.parents) || raw.parents.length === 0) {
     throw new Error('adopt config requires non-empty "parents" array');
   }
@@ -3109,14 +3282,14 @@ function findParentForRepo(repoRoot, parents) {
 }
 function assertScopesFile(scopesPath) {
   if (!scopesPath) return void 0;
-  if (!existsSync27(scopesPath)) {
+  if (!existsSync28(scopesPath)) {
     throw new Error(`adopt scopes file not found: ${scopesPath}`);
   }
   return scopesPath;
 }
 
 // src/adopt/adopt-consumer.ts
-import { copyFileSync as copyFileSync2, existsSync as existsSync28, readFileSync as readFileSync25, writeFileSync as writeFileSync8 } from "fs";
+import { copyFileSync as copyFileSync2, existsSync as existsSync29, readFileSync as readFileSync26, writeFileSync as writeFileSync8 } from "fs";
 import { basename as basename5, dirname as dirname11, join as join24, relative as relative5, resolve as resolve21 } from "path";
 var PACKAGE_NAME = "foothold";
 var RETIRED_SCRIPT_NAMES = ["registry:ensure", "deps:install"];
@@ -3137,7 +3310,7 @@ function resolveDependency(repoRoot, dependency, portalRoot) {
   return rel.startsWith("..") ? `portal:${rel}` : `portal:./${rel}`;
 }
 function patchPackageJson(pkgPath, dependency, dryRun) {
-  const pkg = JSON.parse(readFileSync25(pkgPath, "utf8"));
+  const pkg = JSON.parse(readFileSync26(pkgPath, "utf8"));
   const repoName = basename5(resolve21(pkgPath, ".."));
   if (SKIP_REPO_NAMES.has(repoName) || pkg.name === PACKAGE_NAME) {
     return { changed: false, reason: "foothold package" };
@@ -3203,7 +3376,7 @@ function adoptConsumerRepo(repoRoot, options) {
     return { repoRoot: root, status: "skipped", reason: "excluded name" };
   }
   const pkgPath = join24(root, "package.json");
-  if (!existsSync28(pkgPath)) {
+  if (!existsSync29(pkgPath)) {
     return { repoRoot: root, status: "skipped", reason: "no package.json" };
   }
   const parent = findParentForRepo(root, options.parents);
@@ -3212,7 +3385,7 @@ function adoptConsumerRepo(repoRoot, options) {
   }
   const scopesDest = join24(root, "consumer-scopes.json");
   const copyScopes = options.copyScopes === true || options.forceScopes === true;
-  if (copyScopes && (!existsSync28(scopesDest) || options.forceScopes)) {
+  if (copyScopes && (!existsSync29(scopesDest) || options.forceScopes)) {
     let scopesSrc;
     try {
       scopesSrc = assertScopesFile(parent.scopesPath);
@@ -3248,7 +3421,7 @@ function adoptConsumerRepo(repoRoot, options) {
 function adoptFromResolvedConfig(config, options) {
   const repos = /* @__PURE__ */ new Set();
   for (const parent of config.parents) {
-    if (!existsSync28(parent.root)) {
+    if (!existsSync29(parent.root)) {
       console.warn(`adopt: skipping missing parent ${parent.root}`);
       continue;
     }
@@ -3268,18 +3441,18 @@ function adoptFromResolvedConfig(config, options) {
 }
 
 // src/workspace/load.ts
-import { existsSync as existsSync29, readFileSync as readFileSync26 } from "fs";
+import { existsSync as existsSync30, readFileSync as readFileSync27 } from "fs";
 import { join as join25 } from "path";
 function resolveConsumerWorkspacePath(repoRoot, env = process.env, explicit) {
   if (explicit) return explicit;
-  if (env.CONSUMER_WORKSPACE_PATH && existsSync29(env.CONSUMER_WORKSPACE_PATH)) {
+  if (env.CONSUMER_WORKSPACE_PATH && existsSync30(env.CONSUMER_WORKSPACE_PATH)) {
     return env.CONSUMER_WORKSPACE_PATH;
   }
   const pkg = readConsumerInstallConfig(repoRoot);
   const fromPkg = pkg.consumerInstall?.workspace;
   if (fromPkg) {
     const abs = join25(repoRoot, fromPkg);
-    if (existsSync29(abs)) return abs;
+    if (existsSync30(abs)) return abs;
   }
   const candidates = [
     join25(repoRoot, "consumer-workspace.json"),
@@ -3287,12 +3460,12 @@ function resolveConsumerWorkspacePath(repoRoot, env = process.env, explicit) {
     join25(repoRoot, "config/consumer-workspace.json")
   ];
   for (const path of candidates) {
-    if (existsSync29(path)) return path;
+    if (existsSync30(path)) return path;
   }
   return null;
 }
 function loadConsumerWorkspaceManifest(path) {
-  return JSON.parse(readFileSync26(path, "utf8"));
+  return JSON.parse(readFileSync27(path, "utf8"));
 }
 function deriveCheckoutsFromScopes(manifest) {
   const byId = /* @__PURE__ */ new Map();
@@ -3400,12 +3573,12 @@ function satisfiesVersion(actualRaw, rangeRaw) {
 }
 
 // src/workspace/runtime.ts
-import { existsSync as existsSync30, readFileSync as readFileSync27 } from "fs";
+import { existsSync as existsSync31, readFileSync as readFileSync28 } from "fs";
 import { join as join26 } from "path";
 function readPackageRuntimeHints(repoRoot) {
   const pkgPath = join26(repoRoot, "package.json");
-  if (!existsSync30(pkgPath)) return {};
-  const pkg = JSON.parse(readFileSync27(pkgPath, "utf8"));
+  if (!existsSync31(pkgPath)) return {};
+  const pkg = JSON.parse(readFileSync28(pkgPath, "utf8"));
   const out = {};
   if (pkg.engines?.node) out.node = pkg.engines.node;
   if (pkg.packageManager) out.packageManager = pkg.packageManager;
@@ -3487,7 +3660,7 @@ function checkRuntime(config, probe) {
 
 // src/workspace/doctor.ts
 import { spawnSync as spawnSync3 } from "child_process";
-import { existsSync as existsSync31, mkdirSync as mkdirSync4 } from "fs";
+import { existsSync as existsSync32, mkdirSync as mkdirSync4 } from "fs";
 import { dirname as dirname12, resolve as resolve22 } from "path";
 function defaultRunCommand2(command, args, options) {
   return spawnSync3(command, args, {
@@ -3504,7 +3677,7 @@ function inspectCheckout(repoRoot, checkout, env = process.env) {
   const absolutePath = absoluteCheckoutPath(repoRoot, checkout, env);
   const required = checkout.required !== false;
   const marker = checkout.marker ?? "package.json";
-  if (!existsSync31(absolutePath)) {
+  if (!existsSync32(absolutePath)) {
     return {
       id: checkout.id,
       path: checkout.path,
@@ -3518,7 +3691,7 @@ function inspectCheckout(repoRoot, checkout, env = process.env) {
     };
   }
   const markerPath = resolve22(absolutePath, marker);
-  if (!existsSync31(markerPath)) {
+  if (!existsSync32(markerPath)) {
     return {
       id: checkout.id,
       path: checkout.path,
@@ -3551,7 +3724,7 @@ function cloneCheckout(repoRoot, checkout, env, run = defaultRunCommand2) {
     };
   }
   const absolutePath = absoluteCheckoutPath(repoRoot, checkout, env);
-  if (existsSync31(absolutePath)) {
+  if (existsSync32(absolutePath)) {
     return { ok: true, detail: `${checkout.id}: already present` };
   }
   mkdirSync4(dirname12(absolutePath), { recursive: true });
@@ -3731,7 +3904,7 @@ function formatDoctorReport(report) {
 
 // src/workspace/desk.ts
 import { spawnSync as spawnSync4 } from "child_process";
-import { existsSync as existsSync32, mkdirSync as mkdirSync5, readFileSync as readFileSync28 } from "fs";
+import { existsSync as existsSync33, mkdirSync as mkdirSync5, readFileSync as readFileSync29 } from "fs";
 import { dirname as dirname13, join as join27, resolve as resolve23 } from "path";
 import { parse as parseYaml } from "yaml";
 function defaultRun(command, args, options) {
@@ -3744,7 +3917,7 @@ function defaultRun(command, args, options) {
 }
 function resolveDeskReposPath(deskRoot, env = process.env, explicit) {
   if (explicit) return resolve23(explicit);
-  if (env.DESK_REPOS_PATH && existsSync32(env.DESK_REPOS_PATH)) {
+  if (env.DESK_REPOS_PATH && existsSync33(env.DESK_REPOS_PATH)) {
     return env.DESK_REPOS_PATH;
   }
   const candidates = [
@@ -3753,12 +3926,12 @@ function resolveDeskReposPath(deskRoot, env = process.env, explicit) {
     join27(deskRoot, ".desk.repos.yaml")
   ];
   for (const path of candidates) {
-    if (existsSync32(path)) return path;
+    if (existsSync33(path)) return path;
   }
   return null;
 }
 function loadDeskReposFile(path) {
-  const raw = parseYaml(readFileSync28(path, "utf8"));
+  const raw = parseYaml(readFileSync29(path, "utf8"));
   if (!raw || typeof raw !== "object" || !raw.repositories) {
     throw new Error(`desk file missing repositories: map (${path})`);
   }
@@ -3779,7 +3952,7 @@ function inspectDeskRepo(deskRoot, relPath, entry) {
       message: `unsupported type ${entry.type} (only git)`
     };
   }
-  if (!existsSync32(absolutePath)) {
+  if (!existsSync33(absolutePath)) {
     return {
       path: relPath,
       absolutePath,
@@ -3789,7 +3962,7 @@ function inspectDeskRepo(deskRoot, relPath, entry) {
       message: "missing"
     };
   }
-  if (!existsSync32(join27(absolutePath, ".git"))) {
+  if (!existsSync33(join27(absolutePath, ".git"))) {
     return {
       path: relPath,
       absolutePath,
@@ -4005,6 +4178,11 @@ export {
   loadBrandScanManifest,
   resolveBrandScanPath,
   loadBrandScanForRepo,
+  cursorAttributionLineFindings,
+  scanGitCommitMessages,
+  scanPullRequestBody,
+  scanOpenPullRequestAttribution,
+  resolveCursorGitHistoryMode,
   scanTextContent,
   scanRepoForLeaks,
   discoverGitRepos,

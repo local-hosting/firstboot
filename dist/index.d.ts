@@ -486,7 +486,7 @@ type BrandScanManifest = {
     exclude?: string[];
 };
 
-type LeakRuleId = 'literal-npm-github-auth' | 'literal-auth-token' | 'github-pat' | 'npm-access-token' | 'literal-env-token' | 'workflow-package-token-secret' | 'forbidden-path' | 'product-brand';
+type LeakRuleId = 'literal-npm-github-auth' | 'literal-auth-token' | 'github-pat' | 'npm-access-token' | 'literal-env-token' | 'workflow-package-token-secret' | 'forbidden-path' | 'product-brand' | 'cursor-attribution';
 type LeakFinding = {
     rule: LeakRuleId;
     repoRoot: string;
@@ -503,6 +503,13 @@ type LeakScanOptions = {
     /** Loaded from desk/user brand-scan.json; omit to skip brand rules. */
     brandScan?: BrandScanManifest | null;
     env?: NodeJS.ProcessEnv;
+    /**
+     * Commit-message Cursor attribution scan.
+     * `range` = merge-base(default)..HEAD (PR commits); `all` = full HEAD history; `off` = skip.
+     */
+    cursorGitHistory?: 'off' | 'range' | 'all';
+    /** Scan open PR body (Actions event or `gh pr view`). Default true unless FOOTHOLD_SCAN_PR=0. */
+    cursorPrBody?: boolean;
 };
 type LeakScanSummary = {
     repoRoot: string;
@@ -517,9 +524,32 @@ declare function scanManyRepos(repoRoots: string[], options?: {
     staged?: boolean;
     brandScan?: BrandScanManifest | null;
     env?: NodeJS.ProcessEnv;
+    cursorGitHistory?: 'off' | 'range' | 'all';
+    cursorPrBody?: boolean;
 }): LeakScanSummary[];
 declare function scanWorkflowPackageTokenPolicy(repoRoot: string): LeakFinding[];
 declare function formatScanReport(summaries: LeakScanSummary[]): string;
+
+type CursorGitHistoryMode = 'off' | 'range' | 'all';
+declare function cursorAttributionLineFindings(line: string): {
+    message: string;
+    snippet: string;
+}[];
+/** Scan commit messages for Cursor attribution trailers/footers. */
+declare function scanGitCommitMessages(repoRoot: string, options?: {
+    mode?: CursorGitHistoryMode;
+}): LeakFinding[];
+declare function scanPullRequestBody(input: {
+    repoRoot: string;
+    body: string;
+    pathLabel: string;
+}): LeakFinding[];
+/**
+ * PR body from Actions event payload, else `gh pr view` when available.
+ * Set FOOTHOLD_SCAN_PR=0 to skip.
+ */
+declare function scanOpenPullRequestAttribution(repoRoot: string, env?: NodeJS.ProcessEnv): LeakFinding[];
+declare function resolveCursorGitHistoryMode(env?: NodeJS.ProcessEnv, cliMode?: string): CursorGitHistoryMode;
 
 declare function loadBrandScanManifest(path: string): BrandScanManifest;
 /** Resolve brand scan: explicit → env → desk walk-up → XDG. Missing = brand rules off. */
@@ -802,4 +832,4 @@ declare function checkRuntime(config: WorkspaceRuntimeConfig, probe: RuntimeProb
  */
 declare function satisfiesVersion(actualRaw: string, rangeRaw: string): boolean;
 
-export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type BrandScanManifest, type BrowserGraphCheckOptions, type BrowserGraphViolation, type CheckoutReport, type CheckoutRootConfig, type ConfigAuditReport, type ConfigShadowReport, type ConsumerGraphManifest, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, DEFAULT_GRAPH_SCRIPTS, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyGraphPolicy, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskRootConfig, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type GraphCheckOptions, type GraphCheckReport, type GraphCheckStep, type GraphSyncReport, type LeakFinding, type LeakRuleId, type LeakScanSummary, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProveStepResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignConsumerNpmResolutionsFile, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkBrowserSourceGraph, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatBrowserGraphViolations, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatGraphCheckReport, formatGraphSyncReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadBrandScanForRepo, loadBrandScanManifest, loadConsumerGraphManifest, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeScopeCheckoutRoots, mergeYarnrcYaml, normalizeConsumerScopesManifest, normalizeToken, npmrcTemplateHash, orgNamedDependencyPolicyCandidates, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveBrandScanPath, resolveConsumerGraphPath, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveGraphConfigForRepo, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, runGraphCheck, runGraphSync, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scanWorkflowPackageTokenPolicy, scopeHasLocalInstallHints, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };
+export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type BrandScanManifest, type BrowserGraphCheckOptions, type BrowserGraphViolation, type CheckoutReport, type CheckoutRootConfig, type ConfigAuditReport, type ConfigShadowReport, type ConsumerGraphManifest, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, DEFAULT_GRAPH_SCRIPTS, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyGraphPolicy, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskRootConfig, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type GraphCheckOptions, type GraphCheckReport, type GraphCheckStep, type GraphSyncReport, type LeakFinding, type LeakRuleId, type LeakScanSummary, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProveStepResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignConsumerNpmResolutionsFile, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkBrowserSourceGraph, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, cursorAttributionLineFindings, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatBrowserGraphViolations, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatGraphCheckReport, formatGraphSyncReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadBrandScanForRepo, loadBrandScanManifest, loadConsumerGraphManifest, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeScopeCheckoutRoots, mergeYarnrcYaml, normalizeConsumerScopesManifest, normalizeToken, npmrcTemplateHash, orgNamedDependencyPolicyCandidates, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveBrandScanPath, resolveConsumerGraphPath, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveCursorGitHistoryMode, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveGraphConfigForRepo, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, runGraphCheck, runGraphSync, satisfiesVersion, scanGitCommitMessages, scanManyRepos, scanOpenPullRequestAttribution, scanPullRequestBody, scanRepoForLeaks, scanTextContent, scanWorkflowPackageTokenPolicy, scopeHasLocalInstallHints, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };

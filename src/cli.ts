@@ -43,6 +43,7 @@ import { join, resolve } from 'node:path'
 import { adoptFromResolvedConfig } from './adopt/adopt-consumer.js'
 import { resolveAdoptConfig, resolveAdoptParent } from './adopt/config.js'
 import { loadBrandScanForRepo } from './scan/brand-config.js'
+import { resolveCursorGitHistoryMode } from './scan/cursor-attribution.js'
 import {
   discoverGitRepos,
   formatScanReport,
@@ -82,7 +83,7 @@ async function main(): Promise<void> {
   foothold install [--cwd path] [--dry-run] [--] [yarn-install-args...]
   foothold run [--literal-auth] [--cwd path] -- <command> [args...]
   foothold init [--cwd path] [--copy-examples]
-  foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--brand-scan file] [--staged] [--json]
+  foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--brand-scan file] [--staged] [--git-history range|all|off] [--no-pr] [--json]
   foothold adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
   foothold adopt --parent dir [--scopes file]... [--depth n] [--dependency semver] [--dry-run] [--force-scopes] [--portal]
   foothold doctor [--cwd path] [--clone] [--prove] [--json]
@@ -296,6 +297,8 @@ async function main(): Promise<void> {
       const parent = option('--parent')
       const optConfig = option('--config')
       const optBrandScan = option('--brand-scan')
+      const gitHistoryFlag = option('--git-history')
+      const skipPr = flag('--no-pr')
       const envScan = resolveScanConfigEnv()
       const scanConfigPath = optConfig
         ? resolve(repoRoot(), optConfig)
@@ -321,11 +324,16 @@ async function main(): Promise<void> {
       } else if (brandEnvPath) {
         brandEnv.FOOTHOLD_BRAND_SCAN_PATH = brandEnvPath
       }
+      if (skipPr) {
+        brandEnv.FOOTHOLD_SCAN_PR = '0'
+      }
       const brandScan = loadBrandScanForRepo(root, brandEnv)
       const summaries = scanManyRepos(roots, {
         staged,
         brandScan,
         env: brandEnv,
+        cursorGitHistory: resolveCursorGitHistoryMode(brandEnv, gitHistoryFlag ?? undefined),
+        cursorPrBody: !skipPr,
       })
       if (flag('--json')) {
         console.log(JSON.stringify({ summaries, brandScanEnabled: Boolean(brandScan) }, null, 2))
