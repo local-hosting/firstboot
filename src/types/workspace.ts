@@ -19,6 +19,8 @@ export type WorkspaceProveConfig = {
   ensure?: boolean
   writeCheck?: boolean
   probe?: boolean
+  /** Run `foothold graph check` after probe (or desk policy graph.proveDefault). Default false. */
+  graph?: boolean
   /** Run `yarn install` (or npm) before scripts. Default false. */
   install?: boolean
   /** package.json script names to run after checks. */

@@ -11,8 +11,29 @@ import {
   resolvePackageRootFromOrgLayout,
   resolveRootFromEnv,
 } from './paths.js'
+import type { ScopeConfig } from '../types/consumer-scopes.js'
 
 const EMPTY_MANIFEST: ConsumerScopesManifest = { scopes: {} }
+
+const PUBLIC_NPM_REGISTRIES = new Set([
+  'https://registry.npmjs.org',
+  'https://registry.npmjs.com',
+])
+
+export function scopeRegistryIsPublicNpm(registry: string | undefined): boolean {
+  if (!registry) return false
+  const norm = registry.trim().replace(/\/+$/, '')
+  return PUBLIC_NPM_REGISTRIES.has(norm)
+}
+
+export function scopeSkipsSiblingInstall(scopeCfg: ScopeConfig): boolean {
+  if (scopeCfg.siblingInstall === false) return true
+  const hasMonorepos = (scopeCfg.monorepos?.length ?? 0) > 0
+  const hasOverrides =
+    scopeCfg.packages !== undefined && Object.keys(scopeCfg.packages).length > 0
+  if (hasMonorepos || hasOverrides) return false
+  return scopeRegistryIsPublicNpm(scopeCfg.registry)
+}
 
 export function loadConsumerScopesManifest(path: string): ConsumerScopesManifest {
   return JSON.parse(readFileSync(path, 'utf8')) as ConsumerScopesManifest
@@ -132,6 +153,10 @@ export function resolveSiblingInstallPath(
   for (const mono of scopeCfg.monorepos ?? []) {
     const path = resolveFromMonorepo(repoRoot, mono, parsed.shortName, env)
     if (path) return path
+  }
+
+  if (scopeSkipsSiblingInstall(scopeCfg)) {
+    return null
   }
 
   // Sibling git repos under an org folder (not a packages/* monorepo).

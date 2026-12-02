@@ -10,6 +10,8 @@ export type ConsumerScopesManifest = {
 
 export type ScopeConfig = {
   registry?: string
+  /** When false, never portal packages in this scope (registry / npm install only). */
+  siblingInstall?: boolean
   monorepos?: MonorepoConfig[]
   packages?: Record<string, PackageOverrideConfig>
 }

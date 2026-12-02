@@ -15,15 +15,18 @@ npx foothold write
 foothold install
 ```
 
+Product repos get **`scripts/foothold/run.mjs`** from `foothold init` (bootstrap). Use **`yarn install:deps`** before the first successful install — it resolves the CLI from `node_modules`, `../../westlane/foothold`, or `npx foothold@…` without a chicken-and-egg.
+
 In each product repo:
 
 ```json
 {
   "scripts": {
-    "postinstall": "foothold consumer-install"
+    "install:deps": "node scripts/foothold/run.mjs install",
+    "postinstall": "node scripts/foothold/run.mjs consumer-install"
   },
   "devDependencies": {
-    "foothold": ">=0.0.7"
+    "foothold": ">=0.0.8"
   }
 }
 ```
@@ -41,6 +44,8 @@ Keep semver in `package.json`, then `foothold install`. Optional desk clone map:
 | `foothold doctor` | Check desk layout |
 | `foothold scan` | Find leaked tokens in git; optional brand needles from `~/.config/foothold/brand-scan.json` |
 | `foothold deps sync` | Align deps from desk `dependency-policy.json` (walk-up; no per-repo policy) |
+| `foothold graph check` | Browser graph (`preferBrowser` + scoped `exports`) + `check:deps` / knip (`consumer-graph.json`) |
+| `foothold graph sync` | Same as graph check across desk repos (`org-scan.json`) |
 | `foothold config audit` | Flag redundant per-repo `consumer-scopes.json` / `consumerInstall` |
 | `foothold adopt --config …` | Wire foothold into many repos |
 

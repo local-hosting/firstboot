@@ -86,6 +86,46 @@ describe('foothold install sibling portals', () => {
     expect(JSON.parse(readFileSync(pkgPath, 'utf8'))).toEqual(original)
   })
 
+  it('plans one portal per package across duplicate blocks', () => {
+    const base = mkdtempSync(join(tmpdir(), 'fh-dedupe-'))
+    const consumer = join(base, 'my-org', 'app')
+    const widget = join(base, 'my-org', 'widget')
+    mkdirSync(consumer, { recursive: true })
+    mkdirSync(widget, { recursive: true })
+    writeFileSync(
+      join(widget, 'package.json'),
+      JSON.stringify({ name: '@my-org/widget', version: '0.1.0' }),
+    )
+    const pkg = {
+      resolutions: { '@my-org/widget': 'npm:^0.1.0' },
+      devDependencies: { '@my-org/widget': '^0.1.0' },
+    }
+    writeFileSync(join(consumer, 'package.json'), JSON.stringify(pkg))
+    const plans = planSiblingPortals(consumer, pkg, { manifest: null })
+    expect(plans).toHaveLength(1)
+    expect(plans[0]?.packageName).toBe('@my-org/widget')
+  })
+
+  it('applySiblingPortals rewrites all blocks that list the package', () => {
+    const pkg = {
+      resolutions: { '@my-org/widget': 'npm:^0.1.0' },
+      dependencies: { '@my-org/widget': '^0.1.0' },
+      devDependencies: { typescript: '^5.0.0' },
+    }
+    const next = applySiblingPortals(pkg, [
+      {
+        packageName: '@my-org/widget',
+        absolutePath: '/tmp/widget',
+        portalSpec: 'portal:../widget',
+        previousSpec: '^0.1.0',
+        block: 'dependencies',
+      },
+    ])
+    expect(next.dependencies?.['@my-org/widget']).toBe('portal:../widget')
+    expect(next.resolutions?.['@my-org/widget']).toBe('portal:../widget')
+    expect(next.devDependencies?.typescript).toBe('^5.0.0')
+  })
+
   it('applySiblingPortals rewrites the matching block only', () => {
     const pkg = {
       dependencies: { '@my-org/widget': '^0.1.0' },
@@ -102,6 +142,34 @@ describe('foothold install sibling portals', () => {
     ])
     expect(next.dependencies?.['@my-org/widget']).toBe('portal:../widget')
     expect(next.devDependencies?.typescript).toBe('^5.0.0')
+  })
+
+  it('does not plan portals for npmjs-only scopes when siblings exist on disk', () => {
+    const base = mkdtempSync(join(tmpdir(), 'fh-npmjs-'))
+    const consumer = join(base, 'my-org', 'app')
+    const widget = join(base, 'my-org', 'widget')
+    mkdirSync(consumer, { recursive: true })
+    mkdirSync(widget, { recursive: true })
+    writeFileSync(
+      join(widget, 'package.json'),
+      JSON.stringify({ name: '@my-org/widget', version: '0.1.0' }),
+    )
+    writeFileSync(
+      join(consumer, 'consumer-scopes.json'),
+      JSON.stringify({
+        scopes: {
+          '@my-org': { registry: 'https://registry.npmjs.org' },
+        },
+      }),
+    )
+    const pkg = {
+      resolutions: { '@my-org/widget': 'npm:^0.1.0' },
+    }
+    writeFileSync(join(consumer, 'package.json'), JSON.stringify(pkg))
+    const manifest = JSON.parse(
+      readFileSync(join(consumer, 'consumer-scopes.json'), 'utf8'),
+    )
+    expect(planSiblingPortals(consumer, pkg, { manifest })).toEqual([])
   })
 
   it('respects registry-only env', () => {

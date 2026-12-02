@@ -12,6 +12,8 @@ import type {
   WorkspaceCheckout,
   WorkspaceProveConfig,
 } from '../types/workspace.js'
+import { runGraphCheck } from '../graph/check.js'
+import { loadDependencyPolicyForRepo } from '../deps/policy.js'
 import { resolveWorkspaceForRepo } from './load.js'
 import {
   checkRuntime,
@@ -177,6 +179,24 @@ async function runProveSteps(
       detail: probe.message ?? (probe.ok ? 'ok' : 'probe failed'),
     })
     if (!probe.ok) return steps
+  }
+
+  const deskPolicy = loadDependencyPolicyForRepo(repoRoot, env).manifest
+  const graphProve =
+    prove.graph === true ||
+    (prove.graph !== false && deskPolicy?.graph?.proveDefault === true)
+  if (graphProve) {
+    const graph = runGraphCheck(repoRoot, { policyGraph: deskPolicy, run, env })
+    steps.push({
+      step: 'graph',
+      ok: graph.ok,
+      detail: graph.ok
+        ? graph.optedIn
+          ? 'ok'
+          : 'skipped (opt in with consumer-graph.json)'
+        : graph.steps.find((s) => !s.ok)?.detail ?? 'graph failed',
+    })
+    if (!graph.ok) return steps
   }
 
   if (prove.install) {

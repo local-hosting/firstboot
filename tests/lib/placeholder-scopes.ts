@@ -22,6 +22,7 @@ export function findUnexpectedScopeSlugs(
     if (before.endsWith('npm:')) continue
 
     const slug = match[1]!.toLowerCase()
+    if (slug === 'types' && match[0]?.toLowerCase().startsWith('@types/')) continue
     if (ALLOWED_SCOPE_SLUGS.has(slug) || extra.has(slug)) continue
     unexpected.add(slug)
   }
