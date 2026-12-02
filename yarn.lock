@@ -1217,14 +1217,14 @@ __metadata:
   resolution: "foothold@workspace:."
   dependencies:
     "@types/node": "npm:^22.15.0"
-    "@westlane/vite-resolver": "npm:^0.1.9"
+    "@westlane/vite-resolver": "npm:^0.1.10"
     tsup: "npm:^8.5.0"
     typescript: "npm:^5.9.3"
     vite: "npm:^7.0.0"
     vitest: "npm:^4.0.0"
     yaml: "npm:^2.9.0"
   peerDependencies:
-    "@westlane/vite-resolver": ">=0.1.9"
+    "@westlane/vite-resolver": ">=0.1.10"
     vite: ">=5.0.0"
   peerDependenciesMeta:
     "@westlane/vite-resolver":
