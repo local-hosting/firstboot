@@ -55,7 +55,9 @@ import {
   loadOrgScanConfig,
   manifestOrEmpty,
   mergeRuntimeConfig,
+  mergeScopeCheckoutRoots,
   mergeYarnrcYaml,
+  normalizeConsumerScopesManifest,
   normalizeToken,
   npmrcTemplateHash,
   orgNamedDependencyPolicyCandidates,
@@ -98,12 +100,13 @@ import {
   scanManyRepos,
   scanRepoForLeaks,
   scanTextContent,
+  scopeHasLocalInstallHints,
   scopePatternFromManifest,
   scopedRegistriesFromManifest,
   syncDesk,
   userConsumerScopesCandidates,
   writeConsumerRegistryFiles
-} from "./chunk-HYSTHZ23.js";
+} from "./chunk-GKMJNTOD.js";
 export {
   DEFAULT_GRAPH_SCRIPTS,
   POLICY_BLOCKS,
@@ -161,7 +164,9 @@ export {
   loadOrgScanConfig,
   manifestOrEmpty,
   mergeRuntimeConfig,
+  mergeScopeCheckoutRoots,
   mergeYarnrcYaml,
+  normalizeConsumerScopesManifest,
   normalizeToken,
   npmrcTemplateHash,
   orgNamedDependencyPolicyCandidates,
@@ -204,6 +209,7 @@ export {
   scanManyRepos,
   scanRepoForLeaks,
   scanTextContent,
+  scopeHasLocalInstallHints,
   scopePatternFromManifest,
   scopedRegistriesFromManifest,
   syncDesk,

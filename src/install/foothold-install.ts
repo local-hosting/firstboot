@@ -57,7 +57,7 @@ function toPortalSpec(repoRoot: string, absolutePath: string): string {
 }
 
 /**
- * Prefer manifest overrides/monorepos; always fall back to org-folder layout
+ * Prefer manifest overrides/checkouts; always fall back to org-folder layout
  * even when there is no consumer-scopes.json (sibling git repos).
  */
 export function resolveSiblingForInstall(

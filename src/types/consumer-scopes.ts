@@ -12,17 +12,45 @@ export type ScopeConfig = {
   registry?: string
   /** When false, never portal packages in this scope (registry / npm install only). */
   siblingInstall?: boolean
-  monorepos?: MonorepoConfig[]
+  /**
+   * Local checkout roots: one directory on disk that hosts one or more npm packages
+   * (workspace `packages/*` layout — e.g. trustbase-ts).
+   */
+  checkouts?: CheckoutRootConfig[]
+  /**
+   * Multi-repo desk anchor (sibling git repos under one org folder). Does not scan
+   * `packages/*`; sibling packages resolve via org-folder layout after package overrides.
+   */
+  deskRoot?: DeskRootConfig
+  /** @deprecated Alias for `checkouts` — still accepted when loading JSON. */
+  monorepos?: CheckoutRootConfig[]
   packages?: Record<string, PackageOverrideConfig>
 }
 
-export type MonorepoConfig = {
+/** One resolved directory tree used for local package linking and doctor checkouts. */
+export type CheckoutRootConfig = {
   id: string
   rootEnv?: string
   defaultRoot: string
   marker?: string
+  /**
+   * Scan `{root}/packages/*` for publishable package.json names (workspace monorepo).
+   * @deprecated Prefer `discoverUnderPackages` in new manifests.
+   */
   discoverPackages?: boolean
+  /** When true, map packages under `{root}/packages/*`. */
+  discoverUnderPackages?: boolean
   packages?: Record<string, string>
+  /** Default `packages-monorepo`. */
+  layout?: 'packages-monorepo' | 'sibling-repos'
+}
+
+/** Desk-level root for many sibling repositories (one git repo per package). */
+export type DeskRootConfig = {
+  id: string
+  rootEnv?: string
+  defaultRoot: string
+  marker?: string
 }
 
 export type PackageOverrideConfig = {
@@ -34,3 +62,6 @@ export type PackageOverrideConfig = {
   requireBuilt?: string
   skipEnv?: string
 }
+
+/** @deprecated Use `CheckoutRootConfig`. */
+export type MonorepoConfig = CheckoutRootConfig

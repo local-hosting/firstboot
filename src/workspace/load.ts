@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readConsumerInstallConfig } from '../config/paths.js'
 import { loadConsumerScopesForRepo } from '../discovery/manifest.js'
+import { mergeScopeCheckoutRoots } from '../discovery/normalize-scopes.js'
 import type { ConsumerScopesManifest } from '../types/consumer-scopes.js'
 import type {
   ConsumerWorkspaceManifest,
@@ -51,13 +52,22 @@ export function deriveCheckoutsFromScopes(
   const byId = new Map<string, WorkspaceCheckout>()
 
   for (const [scope, cfg] of Object.entries(manifest.scopes)) {
-    for (const mono of cfg.monorepos ?? []) {
-      byId.set(mono.id, {
-        id: mono.id,
-        path: mono.defaultRoot,
-        marker: mono.marker ?? 'package.json',
+    if (cfg.deskRoot) {
+      byId.set(cfg.deskRoot.id, {
+        id: cfg.deskRoot.id,
+        path: cfg.deskRoot.defaultRoot,
+        marker: cfg.deskRoot.marker ?? 'package.json',
         required: true,
-        rootEnv: mono.rootEnv,
+        rootEnv: cfg.deskRoot.rootEnv,
+      })
+    }
+    for (const checkout of mergeScopeCheckoutRoots(cfg)) {
+      byId.set(checkout.id, {
+        id: checkout.id,
+        path: checkout.defaultRoot,
+        marker: checkout.marker ?? 'package.json',
+        required: true,
+        rootEnv: checkout.rootEnv,
       })
     }
     for (const [shortName, pkg] of Object.entries(cfg.packages ?? {})) {

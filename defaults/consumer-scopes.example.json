@@ -1,5 +1,5 @@
 {
-  "_doc": "Desk-level scopes (prefer above repos). Declaring a scope enables registry auth + org-folder linking when a checkout is present.",
+  "_doc": "Desk-level scopes (prefer above repos). `checkouts` = workspace roots with packages/*; `deskRoot` = sibling git repos under one folder. Legacy key `monorepos` is accepted as an alias for `checkouts`.",
   "registryOnlyEnv": ["CONSUMER_REGISTRY_ONLY"],
   "probePackages": [],
   "scopes": {
@@ -8,13 +8,14 @@
     },
     "@platform": {
       "registry": "https://npm.pkg.github.com",
-      "monorepos": [
+      "checkouts": [
         {
           "id": "platform-monorepo",
           "rootEnv": "PLATFORM_MONOREPO_ROOT",
           "defaultRoot": "../platform-monorepo",
           "marker": "package.json",
-          "discoverPackages": true
+          "layout": "packages-monorepo",
+          "discoverUnderPackages": true
         }
       ]
     }

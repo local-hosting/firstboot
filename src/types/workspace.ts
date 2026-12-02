@@ -1,5 +1,5 @@
 export type WorkspaceCheckout = {
-  /** Stable id (often matches consumer-scopes monorepo id). */
+  /** Stable id (often matches consumer-scopes checkout or deskRoot id). */
   id: string
   /** Path relative to the consumer repo root. */
   path: string
