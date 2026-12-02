@@ -1,6 +1,6 @@
 {
   "name": "foothold",
-  "version": "0.0.14",
+  "version": "0.0.15",
   "description": "CLI for working across sibling repos: GitHub Packages auth and .npmrc/.yarnrc.yml generation, optional local-clone installs, cross-machine doctor, and a Vite plugin that resolves package.json exports.",
   "keywords": [
     "cli",

@@ -32,7 +32,11 @@ export {
   type EphemeralRegistryAuth,
 } from './auth/ephemeral.js'
 export { probeGitHubPackages, type ProbeResult } from './auth/probe.js'
-export { normalizeToken, readGitHubPackagesToken } from './auth/token.js'
+export {
+  normalizeToken,
+  readGitHubPackagesToken,
+  readPublishGitHubPackagesToken,
+} from './auth/token.js'
 export {
   resolveAdoptConfigEnv,
   resolveDepsPolicyEnv,

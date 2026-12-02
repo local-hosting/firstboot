@@ -2,7 +2,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
-import { normalizeToken, readGitHubPackagesToken } from '../src/auth/token.js'
+import {
+  normalizeToken,
+  readGitHubPackagesToken,
+  readPublishGitHubPackagesToken,
+} from '../src/auth/token.js'
 
 describe('normalizeToken', () => {
   it('strips whitespace and newlines', () => {
@@ -45,5 +49,16 @@ describe('readGitHubPackagesToken', () => {
         GH_PAT: 'from-env-pat',
       }),
     ).toBe('from-env-pat')
+  })
+})
+
+describe('readPublishGitHubPackagesToken', () => {
+  it('prefers env over gh in CI', () => {
+    expect(
+      readPublishGitHubPackagesToken({
+        CI: 'true',
+        GH_PAT: 'from-ci-pat',
+      }),
+    ).toBe('from-ci-pat')
   })
 })

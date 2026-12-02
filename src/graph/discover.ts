@@ -49,6 +49,7 @@ export type ResolvedGraphConfig = {
   scripts: string[]
   knip: boolean | 'if-present' | 'never'
   dependencyCruiserConfig: string[]
+  dependencyCruiserPaths: string[]
 }
 
 function mergeStringLists(...lists: (string[] | undefined)[]): string[] {
@@ -149,6 +150,18 @@ export function resolveGraphConfigForRepo(
       : repoGraph?.dependencyCruiserConfig,
     ...DEFAULT_DEPCRUISE_CONFIGS.map((c) => (existsSync(join(root, c)) ? [c] : undefined)),
   )
+  const dependencyCruiserConfig = depCruise.filter((c) => existsSync(join(root, c)))
+
+  const depCruisePathsMerged = mergeStringLists(
+    deskGraph?.dependencyCruiserPaths,
+    repoGraph?.dependencyCruiserPaths,
+  )
+  const dependencyCruiserPaths =
+    depCruisePathsMerged.length > 0
+      ? depCruisePathsMerged
+      : dependencyCruiserConfig.length > 0
+        ? ['.']
+        : []
 
   const hasCheckGraphScript = Boolean(pkgScripts['check:graph']?.includes('foothold graph'))
   const optedIn =
@@ -156,7 +169,13 @@ export function resolveGraphConfigForRepo(
     repoGraphPath != null ||
     hasCheckGraphScript ||
     scriptNames.some((name) => pkgScripts[name] != null) ||
-    depCruise.length > 0
+    dependencyCruiserConfig.length > 0
+
+  const runnableScripts = scriptNames.filter((name) => pkgScripts[name] != null)
+  const scripts =
+    dependencyCruiserConfig.length > 0
+      ? runnableScripts.filter((name) => name !== 'check:deps')
+      : runnableScripts
 
   return {
     optedIn,
@@ -166,8 +185,9 @@ export function resolveGraphConfigForRepo(
     resolveByPackage,
     packageRoots,
     knipConfig: knipConfig && existsSync(knipConfig) ? knipConfig : null,
-    scripts: scriptNames.filter((name) => pkgScripts[name] != null),
+    scripts,
     knip: knipMode(repoGraph, deskGraph),
-    dependencyCruiserConfig: depCruise.filter((c) => existsSync(join(root, c))),
+    dependencyCruiserConfig,
+    dependencyCruiserPaths,
   }
 }

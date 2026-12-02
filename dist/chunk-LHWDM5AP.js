@@ -32,12 +32,7 @@ var CI_CANDIDATES = [
   "PLATFORM_CI_GH_PAT",
   "PLATFORM_CI_NPM_TOKEN"
 ];
-function readGitHubPackagesToken(env = process.env) {
-  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === "1";
-  if (preferHome) {
-    const npmrc = readTokenFromNpmrc();
-    if (npmrc) return npmrc;
-  }
+function readEnvCandidates(env) {
   for (const key of CI_CANDIDATES) {
     const raw = env[key];
     if (raw) {
@@ -45,8 +40,40 @@ function readGitHubPackagesToken(env = process.env) {
       if (t) return t;
     }
   }
+  return null;
+}
+function isCiEnv(env) {
+  return env.CI === "1" || env.CI === "true" || env.GITHUB_ACTIONS === "true";
+}
+function readGitHubPackagesToken(env = process.env) {
+  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === "1";
+  if (preferHome) {
+    const npmrc = readTokenFromNpmrc();
+    if (npmrc) return npmrc;
+  }
+  const fromEnv = readEnvCandidates(env);
+  if (fromEnv) return fromEnv;
   const gh = readGhToken();
   if (gh) return gh;
+  if (!preferHome) {
+    const npmrc = readTokenFromNpmrc();
+    if (npmrc) return npmrc;
+  }
+  return null;
+}
+function readPublishGitHubPackagesToken(env = process.env) {
+  if (isCiEnv(env)) {
+    return readGitHubPackagesToken(env);
+  }
+  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === "1";
+  if (preferHome) {
+    const npmrc = readTokenFromNpmrc();
+    if (npmrc) return npmrc;
+  }
+  const gh = readGhToken();
+  if (gh) return gh;
+  const fromEnv = readEnvCandidates(env);
+  if (fromEnv) return fromEnv;
   if (!preferHome) {
     const npmrc = readTokenFromNpmrc();
     if (npmrc) return npmrc;
@@ -56,7 +83,7 @@ function readGitHubPackagesToken(env = process.env) {
 
 // src/auth/ensure.ts
 function ensureGitHubPackagesAuth(env = process.env) {
-  const token = readGitHubPackagesToken(env);
+  const token = readPublishGitHubPackagesToken(env);
   if (!token) {
     return {
       ok: false,
@@ -788,7 +815,7 @@ function createEphemeralRegistryAuth(repoRoot, token) {
 
 // src/auth/probe.ts
 async function probeGitHubPackages(repoRoot = process.cwd(), env = process.env) {
-  const token = readGitHubPackagesToken(env);
+  const token = readPublishGitHubPackagesToken(env);
   const manifest = manifestOrEmpty(loadConsumerScopesForRepo(repoRoot, env));
   const probePackages = manifest.probePackages ?? [];
   if (!token) {
@@ -2462,8 +2489,16 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
     typeof repoGraph?.dependencyCruiserConfig === "string" ? [repoGraph.dependencyCruiserConfig] : repoGraph?.dependencyCruiserConfig,
     ...DEFAULT_DEPCRUISE_CONFIGS.map((c) => existsSync22(join18(root, c)) ? [c] : void 0)
   );
+  const dependencyCruiserConfig = depCruise.filter((c) => existsSync22(join18(root, c)));
+  const depCruisePathsMerged = mergeStringLists(
+    deskGraph?.dependencyCruiserPaths,
+    repoGraph?.dependencyCruiserPaths
+  );
+  const dependencyCruiserPaths = depCruisePathsMerged.length > 0 ? depCruisePathsMerged : dependencyCruiserConfig.length > 0 ? ["."] : [];
   const hasCheckGraphScript = Boolean(pkgScripts["check:graph"]?.includes("foothold graph"));
-  const optedIn = browserEntries.length > 0 || repoGraphPath != null || hasCheckGraphScript || scriptNames.some((name) => pkgScripts[name] != null) || depCruise.length > 0;
+  const optedIn = browserEntries.length > 0 || repoGraphPath != null || hasCheckGraphScript || scriptNames.some((name) => pkgScripts[name] != null) || dependencyCruiserConfig.length > 0;
+  const runnableScripts = scriptNames.filter((name) => pkgScripts[name] != null);
+  const scripts = dependencyCruiserConfig.length > 0 ? runnableScripts.filter((name) => name !== "check:deps") : runnableScripts;
   return {
     optedIn,
     browserEntries,
@@ -2472,9 +2507,10 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
     resolveByPackage,
     packageRoots,
     knipConfig: knipConfig && existsSync22(knipConfig) ? knipConfig : null,
-    scripts: scriptNames.filter((name) => pkgScripts[name] != null),
+    scripts,
     knip: knipMode(repoGraph, deskGraph),
-    dependencyCruiserConfig: depCruise.filter((c) => existsSync22(join18(root, c)))
+    dependencyCruiserConfig,
+    dependencyCruiserPaths
   };
 }
 
@@ -3161,14 +3197,10 @@ function runGraphCheck(repoRoot, options = {}) {
   for (const configRel of cfg.dependencyCruiserConfig) {
     const configAbs = join23(root, configRel);
     if (!existsSync27(configAbs)) continue;
-    const hasScript = existsSync27(join23(root, "package.json"));
-    const pkg = hasScript ? JSON.parse(readFileSync24(join23(root, "package.json"), "utf8")) : { scripts: {} };
-    if (pkg.scripts?.["check:deps"]) {
-      continue;
-    }
+    const cruisePaths = cfg.dependencyCruiserPaths.length > 0 ? cfg.dependencyCruiserPaths : ["."];
     const result = run(
       "yarn",
-      ["exec", "dependency-cruiser", "--config", configRel, "."],
+      ["exec", "dependency-cruiser", "--config", configRel, ...cruisePaths],
       { cwd: root, env }
     );
     const ok = result.status === 0;
@@ -4124,6 +4156,7 @@ function deskToCheckouts(desk, consumerRelPath) {
 export {
   normalizeToken,
   readGitHubPackagesToken,
+  readPublishGitHubPackagesToken,
   ensureGitHubPackagesAuth,
   applyEnsureToProcess,
   scopedRegistriesFromManifest,

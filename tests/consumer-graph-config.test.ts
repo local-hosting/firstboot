@@ -47,4 +47,34 @@ describe('consumer-graph manifest fields', () => {
     })
     expect(cfg.resolveByPackage['@my-org/twin']?.preferBrowserRootOnly).toBe(true)
   })
+
+  it('omits check:deps from runnable scripts when a depcruise config is present', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'fh-cg-depcruise-scripts-'))
+    const configDir = join(root, 'config')
+    mkdirSync(configDir, { recursive: true })
+    writeFileSync(join(configDir, 'dependency-cruiser.mjs'), 'export default { forbidden: [] }\n')
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({
+        name: 'neutral-app',
+        version: '0.0.0',
+        scripts: {
+          'check:deps': 'dependency-cruiser --config config/dependency-cruiser.mjs .',
+          'deps:layers': 'dependency-cruise ledger --config .dependency-cruiser.cjs',
+        },
+      }),
+    )
+    writeFileSync(
+      join(root, 'consumer-graph.json'),
+      JSON.stringify({
+        dependencyCruiserConfig: 'config/dependency-cruiser.mjs',
+        dependencyCruiserPaths: ['pkg/core'],
+      }),
+    )
+    const cfg = resolveGraphConfigForRepo(root, null, null)
+    expect(cfg.dependencyCruiserConfig).toContain('config/dependency-cruiser.mjs')
+    expect(cfg.dependencyCruiserPaths).toEqual(['pkg/core'])
+    expect(cfg.scripts).not.toContain('check:deps')
+    expect(cfg.scripts).toContain('deps:layers')
+  })
 })

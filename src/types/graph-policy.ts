@@ -36,9 +36,11 @@ export type DependencyGraphPolicy = {
    */
   knip?: boolean | 'if-present' | 'never'
   /**
-   * Try `yarn run check:deps` / dependency-cruiser configs at these paths (relative to repo).
+   * Relative paths to dependency-cruiser configs (repo or desk).
    */
   dependencyCruiserConfig?: string | string[]
+  /** Repo roots passed to dependency-cruiser after `--config` (default `.`). */
+  dependencyCruiserPaths?: string[]
 }
 
 export type TypecheckParityPolicy = {
@@ -70,6 +72,7 @@ export type ConsumerGraphManifest = {
   scripts?: string[]
   knip?: boolean | 'if-present' | 'never'
   dependencyCruiserConfig?: string | string[]
+  dependencyCruiserPaths?: string[]
   typecheckParity?: TypecheckParityPolicy
 }
 

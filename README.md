@@ -76,7 +76,7 @@ Keep normal semver ranges in `package.json`, then use `foothold install`. Option
 | `foothold doctor` | Check local related-repo layout |
 | `foothold scan` | Find leaked tokens in git |
 | `foothold deps sync` | Align deps from `dependency-policy.json` in your config |
-| `foothold graph check` | Browser/`exports` graph, Vitest vs install/tsconfig parity, knip — from `consumer-graph.json` |
+| `foothold graph check` | Browser graph, dependency-cruiser (config + paths from manifest), Vitest/install parity, knip — `consumer-graph.json` |
 | `foothold graph sync` | Same graph checks across related repos |
 | `foothold config audit` | Flag redundant per-repo scope configs |
 | `foothold adopt --config …` | Wire foothold into many repos at once |
