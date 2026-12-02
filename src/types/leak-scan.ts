@@ -6,6 +6,7 @@ export type LeakRuleId =
   | 'github-pat'
   | 'npm-access-token'
   | 'literal-env-token'
+  | 'workflow-package-token-secret'
   | 'forbidden-path'
   | 'product-brand'
 

@@ -7,6 +7,17 @@ export type LineRule = {
   test: (line: string) => boolean
 }
 
+export type WorkflowLineRule = {
+  id: 'workflow-package-token-secret'
+  message: string
+  test: (line: string) => boolean
+}
+
+export function isGithubWorkflowFile(relPath: string): boolean {
+  const norm = relPath.replace(/\\/g, '/')
+  return /\.github\/workflows\/[^/]+\.(ya?ml)$/i.test(norm)
+}
+
 function authTokenValue(raw: string): string {
   return raw.replace(/^["']|["']$/g, '').trim()
 }
@@ -85,6 +96,27 @@ export const LINE_RULES: LineRule[] = [
     message: 'npm access token pattern (npm_)',
     test(line) {
       return /npm_[A-Za-z0-9]{20,}/.test(line)
+    },
+  },
+]
+
+/** Package registry auth belongs in desk/gh auth — CI uses foothold install + github.token. */
+export const WORKFLOW_PACKAGE_TOKEN_RULES: WorkflowLineRule[] = [
+  {
+    id: 'workflow-package-token-secret',
+    message:
+      'Do not wire GitHub Packages auth from repo secrets — use westlane/foothold install (github.token) or desk auth locally',
+    test(line) {
+      if (isSecretDetectorContext(line)) return false
+      if (/secrets\.(TF_PACKAGES|GH_PAT|NPM_TOKEN)/i.test(line)) return true
+      if (/TF_PACKAGES_TOKEN/i.test(line)) return true
+      if (/NODE_AUTH_TOKEN:\s*\$\{\{\s*secrets\./i.test(line)) return true
+      if (/YARN_NPM_AUTH_TOKEN:\s*\$\{\{\s*secrets\./i.test(line)) return true
+      if (/\btoken:\s*\$\{\{\s*secrets\./i.test(line)) return true
+      if (/(NODE_AUTH_TOKEN|YARN_NPM_AUTH_TOKEN|NPM_TOKEN):\s*\$\{\{\s*secrets\.GITHUB_TOKEN/i.test(line)) {
+        return true
+      }
+      return false
     },
   },
 ]

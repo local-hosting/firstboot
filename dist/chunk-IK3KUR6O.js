@@ -1316,6 +1316,10 @@ import { join as join12, relative as relative3 } from "path";
 
 // src/scan/patterns.ts
 var PLACEHOLDER = /^\$\{[A-Za-z0-9_]+(:-[^}]*)?\}$/;
+function isGithubWorkflowFile(relPath) {
+  const norm = relPath.replace(/\\/g, "/");
+  return /\.github\/workflows\/[^/]+\.(ya?ml)$/i.test(norm);
+}
 function authTokenValue(raw) {
   return raw.replace(/^["']|["']$/g, "").trim();
 }
@@ -1387,6 +1391,24 @@ var LINE_RULES = [
     }
   }
 ];
+var WORKFLOW_PACKAGE_TOKEN_RULES = [
+  {
+    id: "workflow-package-token-secret",
+    message: "Do not wire GitHub Packages auth from repo secrets \u2014 use westlane/foothold install (github.token) or desk auth locally",
+    test(line) {
+      if (isSecretDetectorContext(line)) return false;
+      if (/secrets\.(TF_PACKAGES|GH_PAT|NPM_TOKEN)/i.test(line)) return true;
+      if (/TF_PACKAGES_TOKEN/i.test(line)) return true;
+      if (/NODE_AUTH_TOKEN:\s*\$\{\{\s*secrets\./i.test(line)) return true;
+      if (/YARN_NPM_AUTH_TOKEN:\s*\$\{\{\s*secrets\./i.test(line)) return true;
+      if (/\btoken:\s*\$\{\{\s*secrets\./i.test(line)) return true;
+      if (/(NODE_AUTH_TOKEN|YARN_NPM_AUTH_TOKEN|NPM_TOKEN):\s*\$\{\{\s*secrets\.GITHUB_TOKEN/i.test(line)) {
+        return true;
+      }
+      return false;
+    }
+  }
+];
 var FORBIDDEN_COMMITTED_PATHS = [
   { pattern: /(^|\/)secrets\.env$/, message: "Do not commit secrets.env (use .example)" },
   { pattern: /(^|\/)secrets\.[^/]+\.env$/, message: "Do not commit secrets.*.env" },
@@ -1451,6 +1473,20 @@ function scanTextContent(repoRoot, relPath, content, brandScan) {
           snippet: redactSnippet(line),
           message: rule.message
         });
+      }
+    }
+    if (isGithubWorkflowFile(relPath)) {
+      for (const rule of WORKFLOW_PACKAGE_TOKEN_RULES) {
+        if (rule.test(line)) {
+          findings.push({
+            rule: rule.id,
+            repoRoot,
+            path: relPath,
+            line: i + 1,
+            snippet: redactSnippet(line),
+            message: rule.message
+          });
+        }
       }
     }
   }
@@ -1617,6 +1653,20 @@ function scanManyRepos(repoRoots, options = {}) {
       env: options.env
     })
   );
+}
+function scanWorkflowPackageTokenPolicy(repoRoot) {
+  const workflowsDir = join12(repoRoot, ".github/workflows");
+  if (!existsSync12(workflowsDir)) {
+    return [];
+  }
+  const findings = [];
+  for (const name of readdirSync4(workflowsDir)) {
+    if (!/\.ya?ml$/i.test(name)) continue;
+    const rel = `.github/workflows/${name}`;
+    const content = readFileSync10(join12(workflowsDir, name), "utf8");
+    findings.push(...scanTextContent(repoRoot, rel, content, null));
+  }
+  return findings.filter((f) => f.rule === "workflow-package-token-secret");
 }
 function formatScanReport(summaries) {
   const lines = [];
@@ -3709,6 +3759,7 @@ export {
   scanRepoForLeaks,
   discoverGitRepos,
   scanManyRepos,
+  scanWorkflowPackageTokenPolicy,
   formatScanReport,
   loadOrgScanConfig,
   resolveRootsFromConfig,
