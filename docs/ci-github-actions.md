@@ -52,6 +52,16 @@ The action sends a valid token. The registry still returns **403** when:
 
 Foothold does not bypass package ACLs. Fix policy in GitHub settings or use desk checkouts (see `registryOnlyEnv` / `GITHUB_ACTIONS` in consumer-scopes).
 
+### `@platform/*` (Product consumers)
+
+Packages are tied to **`platform/platform-monorepo`**. For each consumer repo (`my-org-auth`, `my-org-canvas`, …):
+
+1. In **`platform`**: open the package (e.g. **platform-core**) → **Package settings** → **Manage Actions access** → add the **consumer repository** (or org) with **Read**.
+2. Repeat for every **`@platform/platform-*`** tarball the lockfile fetches (`platform-core`, `platform-sdk`, `platform-spec`, …).
+3. Re-run CI — install should stop returning **403** while still using `permissions: packages: read` and `github.token` only.
+
+Org-wide **Product** package grants do **not** apply to **`platform`** scope; that org must grant consumers explicitly.
+
 ## Cross-org consumers
 
 | Concern | Approach |
