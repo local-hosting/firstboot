@@ -16,7 +16,7 @@ inputs:
     required: false
     default: '.'
   token:
-    description: Packages token (PAT with read:packages). Prefer a repo/org secret; defaults to github.token
+    description: Optional override for NODE_AUTH_TOKEN. Default is github.token (workflow needs permissions.packages read).
     required: false
     default: ''
 runs:

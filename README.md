@@ -76,22 +76,15 @@ Keep normal semver ranges in `package.json`, then use `foothold install`. Option
 | `foothold doctor` | Check local related-repo layout |
 | `foothold scan` | Find leaked tokens in git |
 | `foothold deps sync` | Align deps from `dependency-policy.json` in your config |
-| `foothold graph check` | Browser/`exports` graph + knip checks from `consumer-graph.json` |
+| `foothold graph check` | Browser/`exports` graph, Vitest vs install/tsconfig parity, knip — from `consumer-graph.json` |
 | `foothold graph sync` | Same graph checks across related repos |
 | `foothold config audit` | Flag redundant per-repo scope configs |
+| `foothold adopt --config …` | Wire foothold into many repos at once |
 
 Scope manifest keys (`checkouts`, `deskRoot`, legacy `monorepos` alias): [docs/consumer-scopes.md](docs/consumer-scopes.md).
-| `foothold adopt --config …` | Wire foothold into many repos at once |
 
 Vite apps: import resolve helpers from **`foothold/vite`**.
 
 ## CI
 
-Pin the composite actions by **full git SHA** (not a floating npm version):
-
-```yaml
-- uses: westlane/foothold/.github/actions/install@<full-sha>
-- uses: westlane/foothold/.github/actions/scan@<full-sha>
-```
-
-Those actions run the **committed `dist/cli.js` from that SHA**, so install/scan stay in lockstep with the pin. After changing the CLI, run `yarn build` and commit `dist/`.
+Pin `install` and `scan` at the same full SHA. Samples: [examples/github/](examples/github/). Details: [docs/ci-github-actions.md](docs/ci-github-actions.md). After CLI changes, `yarn build` and commit `dist/`.

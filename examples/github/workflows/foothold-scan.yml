@@ -1,4 +1,4 @@
-# Example — copy into .github/workflows/ or call the composite action.
+# Example policy scan — pin same SHA as install.
 name: foothold-scan
 on:
   push:
@@ -7,6 +7,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: foothold-scan-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   scan:
