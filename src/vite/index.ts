@@ -15,7 +15,7 @@ export function resolveManifestPathForRepo(repoRoot: string): string | null {
   return resolveConsumerScopesPath(repoRoot)
 }
 
-/** Low-level portal export resolve (formerly `@westlane/vite-resolver`). */
+/** Low-level portal package.json exports resolve for Vite / Vitest. */
 export {
   assertPackageRootFromTargets,
   consumerOrgFolderName,
