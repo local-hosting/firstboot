@@ -6,7 +6,16 @@ Helps you get a **foothold** on your next project: private package auth, install
 
 ## What this is
 
-A small CLI for working across related git repos on one machine. If you have `web-app` and `design-system` checked out side by side, foothold can install so the app uses the local design-system (when it’s there) instead of only the published package. Org-specific config (scopes, scan rules, which repos you keep around) lives in **`~/.config/foothold/`**, not in this package.
+A small CLI for working across related git repos on one machine. Say you keep them side by side:
+
+```text
+~/work/my-org/
+  web-app/          # the product
+  design-system/    # shared UI you also edit
+  tooling/          # helpers you also edit
+```
+
+Foothold can install so `web-app` uses the local `design-system` when it’s there, instead of only last week’s published package. Org-specific config (scopes, scan rules, which repos you keep around) lives in **`~/.config/foothold/`**, not in this package.
 
 ## Why it exists
 
