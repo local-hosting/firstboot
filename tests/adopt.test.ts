@@ -49,7 +49,11 @@ describe('adopt config', () => {
       consumerInstall?: unknown
     }
     expect(pkg.devDependencies['foothold']).toBe('^0.0.1')
-    expect(pkg.scripts.postinstall).toBe('foothold consumer-install')
+    expect(pkg.scripts.postinstall).toBe(
+      'node scripts/foothold/run.mjs consumer-install && node scripts/foothold/run.mjs portals-restore',
+    )
+    expect(pkg.scripts['install:deps']).toBe('node scripts/foothold/yarn-wrap.cjs install')
+    expect(existsSync(join(repo, 'scripts/foothold/run.mjs'))).toBe(true)
     expect(pkg.scripts['deps:install']).toBeUndefined()
     expect(pkg.scripts['registry:ensure']).toBeUndefined()
     expect(pkg.consumerInstall).toBeUndefined()

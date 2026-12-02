@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export function packageRootDir(): string {
@@ -92,6 +92,27 @@ export function resolveOrgScanConfigPath(
   return null
 }
 
+export function orgNamedDependencyPolicyCandidates(
+  repoRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const home = env.HOME ?? env.USERPROFILE ?? homedir()
+  const xdg = env.XDG_CONFIG_HOME ?? join(home, '.config')
+  const configRoots = [join(xdg, 'foothold'), join(home, '.foothold')]
+  const out: string[] = []
+  let dir = resolve(repoRoot)
+  for (let i = 0; i < 8; i++) {
+    const parent = dirname(dir)
+    if (parent === dir) break
+    const orgFolder = basename(parent)
+    for (const root of configRoots) {
+      out.push(join(root, `dependency-policy.${orgFolder}.json`))
+    }
+    dir = parent
+  }
+  return out
+}
+
 export function resolveDependencyPolicyPath(
   repoRoot: string,
   env: NodeJS.ProcessEnv = process.env,
@@ -100,6 +121,10 @@ export function resolveDependencyPolicyPath(
   if (explicit) return explicit
   const fromEnv = env.FOOTHOLD_DEPS_POLICY_PATH
   if (fromEnv && existsSync(fromEnv)) return fromEnv
+
+  for (const path of orgNamedDependencyPolicyCandidates(repoRoot, env)) {
+    if (existsSync(path)) return path
+  }
 
   for (const path of deskDependencyPolicyCandidates(repoRoot)) {
     return path
@@ -162,6 +187,31 @@ export function userConsumerScopesCandidates(
   ]
 }
 
+/**
+ * User config profiles named by parent folder on disk (`consumer-scopes.my-org.json`
+ * when the repo lives under `…/my-org/<repo>`). Nearest parent first.
+ */
+export function orgNamedConsumerScopesCandidates(
+  repoRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const home = env.HOME ?? env.USERPROFILE ?? homedir()
+  const xdg = env.XDG_CONFIG_HOME ?? join(home, '.config')
+  const configRoots = [join(xdg, 'foothold'), join(home, '.foothold')]
+  const out: string[] = []
+  let dir = resolve(repoRoot)
+  for (let i = 0; i < 8; i++) {
+    const parent = dirname(dir)
+    if (parent === dir) break
+    const orgFolder = basename(parent)
+    for (const root of configRoots) {
+      out.push(join(root, `consumer-scopes.${orgFolder}.json`))
+    }
+    dir = parent
+  }
+  return out
+}
+
 /** Walk parents for `<desk>/.github/foothold/` or `<desk>/foothold/` scopes. */
 export function deskConsumerScopesCandidates(
   repoRoot: string,
@@ -181,7 +231,7 @@ export function deskConsumerScopesCandidates(
   return found
 }
 
-/** Resolve scopes: explicit → env → desk walk-up → XDG → package.json → repo file. */
+/** Resolve scopes: explicit → env → org-folder profile → desk walk-up → XDG → package.json → repo file. */
 export function resolveConsumerScopesPath(
   repoRoot: string,
   env: NodeJS.ProcessEnv = process.env,
@@ -191,6 +241,10 @@ export function resolveConsumerScopesPath(
   const fromEnv = env.FOOTHOLD_SCOPES_PATH ?? env.CONSUMER_SCOPES_PATH
   if (fromEnv && existsSync(fromEnv)) {
     return fromEnv
+  }
+
+  for (const path of orgNamedConsumerScopesCandidates(repoRoot, env)) {
+    if (existsSync(path)) return path
   }
 
   for (const path of deskConsumerScopesCandidates(repoRoot)) {

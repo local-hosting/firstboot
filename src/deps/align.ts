@@ -8,6 +8,7 @@ import type {
   PolicyBlock,
 } from '../types/dependency-policy.js'
 import { POLICY_BLOCKS } from '../types/dependency-policy.js'
+import { alignConsumerNpmResolutionsFile } from './consumer-npm-resolutions.js'
 
 type PkgJson = {
   dependencies?: Record<string, string>
@@ -166,6 +167,11 @@ export function alignRepo(
       applyAlignPackageJson(pkgPath, policy, fileChanges)
     }
   }
+
+  const consumerPinChanges = alignConsumerNpmResolutionsFile(repoRoot, policy, {
+    write: options.write,
+  })
+  changes.push(...consumerPinChanges)
 
   return {
     repoRoot,

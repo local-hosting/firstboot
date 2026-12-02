@@ -1,5 +1,5 @@
 {
-  "_doc": "Copy to consumer-workspace.json. Paths should match desk.repos.yaml + consumer-scopes defaultRoot. Prefer desk sync for the clone tree; doctor verifies runtime + siblings.",
+  "_doc": "foothold doctor",
   "runtime": {
     "node": ">=24.0.0",
     "packageManager": "yarn@4.9.2",
@@ -20,7 +20,8 @@
     "ensure": true,
     "writeCheck": true,
     "probe": true,
+    "graph": true,
     "install": false,
-    "scripts": ["typecheck"]
+    "scripts": ["check:graph", "typecheck"]
   }
 }

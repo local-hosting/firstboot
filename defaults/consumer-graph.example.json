@@ -1,0 +1,16 @@
+{
+  "_doc": "foothold graph check",
+  "browserEntries": ["src/main.browser.ts", "app/src/main.ts"],
+  "preferBrowser": true,
+  "preferBrowserRootOnly": false,
+  "resolveByPackage": {
+    "@my-org/ui": { "preferDevelopment": true },
+    "@my-org/locker": { "preferBrowser": true }
+  },
+  "packageRoots": {
+    "@my-org/ui": "../ui"
+  },
+  "knipConfig": "config/knip.json",
+  "scripts": ["check:deps"],
+  "knip": "if-present"
+}

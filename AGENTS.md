@@ -3,7 +3,7 @@
 - Desk/org policy lives above product repos (`.github/foothold/` or `FOOTHOLD_SCOPES_PATH`), not N copies of `consumer-scopes.json`.
 - Shared Node semver: desk `.github/foothold/dependency-policy.json` + `foothold deps sync` (walk-up; optional `FOOTHOLD_DEPS_POLICY_PATH`).
 - Per-repo: only `foothold` devDependency + `postinstall foothold consumer-install`. No `consumer-scopes.json` when desk walk-up works (`foothold config audit`).
-- Scopes resolve: env → walk-up desk → `~/.config/foothold` → rare per-repo override.
+- Scopes resolve: env → `consumer-scopes.<parent-folder>.json` under `~/.config/foothold` (repo path convention) → walk-up desk → `consumer-scopes.json` → rare per-repo override.
 - `foothold adopt` does not copy scopes by default (`copyScopes` is opt-in legacy).
 - Do not write `consumerInstall` / `devRegistry` into product `package.json`.
 - Committed `package.json` stays semver; ephemeral `portal:` only during `foothold install` when a local checkout exists.

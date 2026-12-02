@@ -56,6 +56,29 @@ describe('resolveSiblingInstallPath', () => {
     expect(path).toBe(join(platform, 'packages/core'))
   })
 
+  it('does not org-layout portal when scope registry is registry.npmjs.org', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dr-npmjs-scope-'))
+    const consumer = join(base, 'my-org', 'app')
+    const widget = join(base, 'my-org', 'widget')
+    mkdirSync(consumer, { recursive: true })
+    mkdirSync(widget, { recursive: true })
+    writeFileSync(
+      join(widget, 'package.json'),
+      JSON.stringify({ name: '@my-org/widget', version: '0.1.0' }),
+    )
+    writeFileSync(
+      join(consumer, 'consumer-scopes.json'),
+      JSON.stringify({
+        scopes: {
+          '@my-org': { registry: 'https://registry.npmjs.org' },
+        },
+      }),
+    )
+
+    const manifest = loadConsumerScopesManifest(join(consumer, 'consumer-scopes.json'))
+    expect(resolveSiblingInstallPath(consumer, '@my-org/widget', manifest, {})).toBeNull()
+  })
+
   it('falls back to org-folder siblings when scope lists registry only', () => {
     const base = mkdtempSync(join(tmpdir(), 'dr-org-'))
     const consumer = join(base, 'my-org', 'app')

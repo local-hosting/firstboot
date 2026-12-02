@@ -9,5 +9,13 @@
   "devDependencies": {
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
+  },
+  "consumerNpmResolutions": {
+    "@platform/resolver": "^0.1.0"
+  },
+  "graph": {
+    "proveDefault": false,
+    "scripts": ["check:graph", "check:deps", "check:browser-graph", "deps:layers"],
+    "knip": "if-present"
   }
 }

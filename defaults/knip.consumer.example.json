@@ -1,0 +1,6 @@
+{
+  "_doc": "Starter knip config for consumers. Copy to config/knip.json and reference from consumer-graph.json (knipConfig).",
+  "entry": ["app/src/main.ts", "src/main.ts"],
+  "project": ["**/*.{ts,tsx,vue}", "!**/*.d.ts"],
+  "ignoreDependencies": ["@types/node"]
+}
