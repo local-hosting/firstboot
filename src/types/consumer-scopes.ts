@@ -55,6 +55,8 @@ export type DeskRootConfig = {
 
 export type PackageOverrideConfig = {
   registry?: string
+  /** When false, never portal this package (registry / `yarn install` only). */
+  siblingInstall?: boolean
   rootEnv?: string
   defaultRoot?: string
   installPath?: string

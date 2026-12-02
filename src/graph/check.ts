@@ -11,6 +11,10 @@ import {
   checkBrowserSourceGraph,
   formatBrowserGraphViolations,
 } from './browser-source-graph.js'
+import {
+  checkTypecheckInstallParity,
+  formatTypecheckParityStep,
+} from './typecheck-parity.js'
 import type {
   ConsumerGraphManifest,
   GraphCheckReport,
@@ -141,6 +145,29 @@ export function runGraphCheck(
     }
   } else {
     steps.push(step('browser-source-graph', 'skipped', true, 'no browserEntries'))
+  }
+
+  const typecheckParity = checkTypecheckInstallParity(root, cfg, repoGraph)
+  const typecheckEnabled = repoGraph?.typecheckParity?.enabled !== false
+  if (typecheckEnabled && repoGraphPath) {
+    const parityOk =
+      typecheckParity.ok &&
+      (repoGraph?.typecheckParity?.redundantTsconfigPaths === 'fail'
+        ? typecheckParity.warnings.length === 0
+        : true)
+    steps.push(
+      step(
+        'typecheck-install-parity',
+        parityOk ? 'ok' : 'failed',
+        parityOk,
+        formatTypecheckParityStep(typecheckParity),
+      ),
+    )
+    if (!parityOk) {
+      return { repoRoot: root, optedIn: true, steps, ok: false }
+    }
+  } else {
+    steps.push(step('typecheck-install-parity', 'skipped', true, 'no consumer-graph.json'))
   }
 
   for (const script of cfg.scripts) {

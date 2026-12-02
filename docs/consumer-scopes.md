@@ -29,7 +29,7 @@ Use for multi-repo desks: validates the desk folder via `marker` (e.g. `my-org-c
 
 ## Resolution order (path to the file)
 
-See `resolveConsumerScopesPath`: env → `~/.config/foothold/consumer-scopes.<parent-folder>.json` → desk walk-up → user generic file → repo override.
+See `resolveConsumerScopesPath`: explicit env → `package.json` `consumerInstall.manifest` → desk `.github/foothold/` walk-up → `~/.config/foothold/consumer-scopes.<parent-folder>.json` → user generic file → repo `consumer-scopes.json`.
 
 ## CI
 

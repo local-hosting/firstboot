@@ -65,6 +65,7 @@ export function listDeclaredScopedDeps(repoRoot: string): string[] {
     dependencies?: Record<string, string>
     devDependencies?: Record<string, string>
     optionalDependencies?: Record<string, string>
+    resolutions?: Record<string, string>
   }
   const names = new Set<string>()
   for (const block of [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies]) {
@@ -73,7 +74,37 @@ export function listDeclaredScopedDeps(repoRoot: string): string[] {
       if (name.startsWith('@')) names.add(name)
     }
   }
+  const resolutions = pkg.resolutions ?? {}
+  for (const [name, locator] of Object.entries(resolutions)) {
+    if (!name.startsWith('@')) continue
+    if (typeof locator === 'string' && (locator.startsWith('portal:') || locator.startsWith('link:'))) {
+      names.add(name)
+    }
+  }
   return [...names].sort()
+}
+
+/** Yarn `npm:` pin — keep registry install under node_modules (do not sibling-symlink). */
+export function isRegistryPinnedLocator(locator: string): boolean {
+  return locator.startsWith('npm:')
+}
+
+export function resolveDeclaredPackageLocator(repoRoot: string, packageName: string): string | undefined {
+  const pkgPath = join(repoRoot, 'package.json')
+  if (!existsSync(pkgPath)) return undefined
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+    dependencies?: Record<string, string>
+    devDependencies?: Record<string, string>
+    optionalDependencies?: Record<string, string>
+    resolutions?: Record<string, string>
+  }
+  const fromResolution = pkg.resolutions?.[packageName]
+  if (fromResolution) return fromResolution
+  for (const block of [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies]) {
+    const locator = block?.[packageName]
+    if (locator) return locator
+  }
+  return undefined
 }
 
 function discoverMonorepoPackages(monorepoRoot: string): Record<string, string> {
@@ -151,9 +182,17 @@ export function resolveSiblingInstallPath(
   const scopeCfg = manifest.scopes[parsed.scope]
   if (!scopeCfg) return null
 
-  const override = scopeCfg.packages?.[parsed.shortName]
-  if (override) {
-    return resolvePackageOverride(repoRoot, override, env)
+  const overrideCfg = scopeCfg.packages?.[parsed.shortName]
+  if (overrideCfg?.siblingInstall === false) {
+    return null
+  }
+  if (overrideCfg?.skipEnv && env[overrideCfg.skipEnv] === '1') {
+    return null
+  }
+
+  if (overrideCfg) {
+    const fromOverride = resolvePackageOverride(repoRoot, overrideCfg, env)
+    if (fromOverride) return fromOverride
   }
 
   for (const checkout of mergeScopeCheckoutRoots(scopeCfg)) {

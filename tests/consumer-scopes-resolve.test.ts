@@ -8,6 +8,33 @@ import {
 } from '../src/config/paths.js'
 
 describe('resolveConsumerScopesPath org-folder convention', () => {
+  it('prefers package.json consumerInstall.manifest over org-folder profile', () => {
+    const home = mkdtempSync(join(tmpdir(), 'foothold-home-ci-'))
+    const xdg = join(home, '.config')
+    const footholdDir = join(xdg, 'foothold')
+    mkdirSync(footholdDir, { recursive: true })
+    writeFileSync(
+      join(footholdDir, 'consumer-scopes.my-org.json'),
+      '{"scopes":{"@my-org":{"registry":"https://npm.pkg.github.com"}}}',
+    )
+
+    const desk = mkdtempSync(join(tmpdir(), 'foothold-desk-ci-'))
+    const repoRoot = join(desk, 'my-org', 'app')
+    mkdirSync(repoRoot, { recursive: true })
+  writeFileSync(
+      join(repoRoot, 'package.json'),
+      JSON.stringify({
+        consumerInstall: { manifest: '.github/foothold/consumer-scopes.json' },
+      }),
+    )
+    mkdirSync(join(repoRoot, '.github', 'foothold'), { recursive: true })
+    const repoManifest = join(repoRoot, '.github', 'foothold', 'consumer-scopes.json')
+    writeFileSync(repoManifest, '{"scopes":{"@platform":{"registry":"https://registry.npmjs.org"}}}')
+
+    const env = { HOME: home, XDG_CONFIG_HOME: xdg }
+    expect(resolveConsumerScopesPath(repoRoot, env)).toBe(repoManifest)
+  })
+
   it('prefers ~/.config/foothold/consumer-scopes.<parent-folder>.json over generic consumer-scopes.json', () => {
     const home = mkdtempSync(join(tmpdir(), 'foothold-home-'))
     const xdg = join(home, '.config')

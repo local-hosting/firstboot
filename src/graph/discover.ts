@@ -7,7 +7,6 @@ import type {
 import type { DependencyPolicyManifest } from '../types/dependency-policy.js'
 
 export const DEFAULT_GRAPH_SCRIPTS = [
-  'check:graph',
   'check:deps',
   'check:browser-graph',
   'deps:layers',

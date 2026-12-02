@@ -86,12 +86,13 @@ export function runConsumerInstall(options: ConsumerInstallOptions = {}): void {
 
   const deps = listDeclaredScopedDeps(repoRoot)
   for (const packageName of deps) {
-    const sibling = resolveSiblingInstallPath(repoRoot, packageName, manifest, env)
-    if (!sibling) continue
-
     const parts = packageName.split('/')
     const scopeDir = join(repoRoot, 'node_modules', parts[0]!)
     const pkgDir = join(scopeDir, parts[1]!)
+
+    const sibling = resolveSiblingInstallPath(repoRoot, packageName, manifest, env)
+    if (!sibling) continue
+
     linkPackageDir(pkgDir, sibling, log)
   }
 
