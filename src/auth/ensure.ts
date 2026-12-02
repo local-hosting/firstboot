@@ -1,4 +1,4 @@
-import { normalizeToken, readGitHubPackagesToken } from './token.js'
+import { normalizeToken, readPublishGitHubPackagesToken } from './token.js'
 
 export type EnsureResult = {
   ok: boolean
@@ -7,10 +7,14 @@ export type EnsureResult = {
   message?: string
 }
 
+/**
+ * Same token preference as interactive probe/publish: prefer `gh auth token`
+ * over a stale parent `NODE_AUTH_TOKEN` / `GH_PAT` (YN0041 as unknown user).
+ */
 export function ensureGitHubPackagesAuth(
   env: NodeJS.ProcessEnv = process.env,
 ): EnsureResult {
-  const token = readGitHubPackagesToken(env)
+  const token = readPublishGitHubPackagesToken(env)
   if (!token) {
     return {
       ok: false,

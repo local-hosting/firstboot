@@ -36,6 +36,21 @@ const CI_CANDIDATES = [
   'PLATFORM_CI_NPM_TOKEN',
 ] as const
 
+function readEnvCandidates(env: NodeJS.ProcessEnv): string | null {
+  for (const key of CI_CANDIDATES) {
+    const raw = env[key]
+    if (raw) {
+      const t = normalizeToken(raw)
+      if (t) return t
+    }
+  }
+  return null
+}
+
+function isCiEnv(env: NodeJS.ProcessEnv): boolean {
+  return env.CI === '1' || env.CI === 'true' || env.GITHUB_ACTIONS === 'true'
+}
+
 /** Resolve a GitHub Packages token. `FOOTHOLD_PREFER_HOMENPMRC=1` tries ~/.npmrc first. */
 export function readGitHubPackagesToken(env: NodeJS.ProcessEnv = process.env): string | null {
   const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === '1'
@@ -45,16 +60,43 @@ export function readGitHubPackagesToken(env: NodeJS.ProcessEnv = process.env): s
     if (npmrc) return npmrc
   }
 
-  for (const key of CI_CANDIDATES) {
-    const raw = env[key]
-    if (raw) {
-      const t = normalizeToken(raw)
-      if (t) return t
-    }
+  const fromEnv = readEnvCandidates(env)
+  if (fromEnv) return fromEnv
+
+  const gh = readGhToken()
+  if (gh) return gh
+
+  if (!preferHome) {
+    const npmrc = readTokenFromNpmrc()
+    if (npmrc) return npmrc
+  }
+
+  return null
+}
+
+/**
+ * Token for interactive ensure/install/probe/publish: prefer `gh auth token`
+ * (SSO-aware) over a stale parent `NODE_AUTH_TOKEN` / `GH_PAT` (YN0041 as unknown user).
+ * CI stays env-first.
+ */
+export function readPublishGitHubPackagesToken(
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  if (isCiEnv(env)) {
+    return readGitHubPackagesToken(env)
+  }
+
+  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === '1'
+  if (preferHome) {
+    const npmrc = readTokenFromNpmrc()
+    if (npmrc) return npmrc
   }
 
   const gh = readGhToken()
   if (gh) return gh
+
+  const fromEnv = readEnvCandidates(env)
+  if (fromEnv) return fromEnv
 
   if (!preferHome) {
     const npmrc = readTokenFromNpmrc()
