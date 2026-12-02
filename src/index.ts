@@ -128,6 +128,7 @@ export {
   scanManyRepos,
   scanRepoForLeaks,
   scanTextContent,
+  scanWorkflowPackageTokenPolicy,
 } from './scan/leaks.js'
 export {
   loadBrandScanForRepo,
