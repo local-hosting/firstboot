@@ -16,6 +16,9 @@ describe('defaults hygiene', () => {
     )
 
     for (const name of readdirSync(defaultsDir)) {
+      // Desk-specific scope templates (consumer-scopes.<desk>.example.json) live in user config;
+      // they are optional copies for adopt — not westlane-published neutral defaults.
+      if (/^consumer-scopes\.[^.]+\.example\.json$/i.test(name)) continue
       const text = readFileSync(join(defaultsDir, name), 'utf8')
       const unexpected = findUnexpectedScopeSlugs(text)
       expect(unexpected, `${name} uses non-placeholder scopes: ${unexpected.join(', ')}`).toEqual(
