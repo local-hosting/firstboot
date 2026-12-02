@@ -79,6 +79,8 @@ Keep normal semver ranges in `package.json`, then use `foothold install`. Option
 | `foothold graph check` | Browser/`exports` graph + knip checks from `consumer-graph.json` |
 | `foothold graph sync` | Same graph checks across related repos |
 | `foothold config audit` | Flag redundant per-repo scope configs |
+
+Scope manifest keys (`checkouts`, `deskRoot`, legacy `monorepos` alias): [docs/consumer-scopes.md](docs/consumer-scopes.md).
 | `foothold adopt --config …` | Wire foothold into many repos at once |
 
 Vite apps: import resolve helpers from **`foothold/vite`**.

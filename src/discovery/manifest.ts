@@ -2,10 +2,16 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveConsumerScopesPath, bundledExampleManifestPath } from '../config/paths.js'
 import type {
+  CheckoutRootConfig,
   ConsumerScopesManifest,
-  MonorepoConfig,
   PackageOverrideConfig,
 } from '../types/consumer-scopes.js'
+import {
+  checkoutDiscoversUnderPackages,
+  mergeScopeCheckoutRoots,
+  normalizeConsumerScopesManifest,
+  scopeHasLocalInstallHints,
+} from './normalize-scopes.js'
 import {
   parseScopedPackageName,
   resolvePackageRootFromOrgLayout,
@@ -28,15 +34,13 @@ export function scopeRegistryIsPublicNpm(registry: string | undefined): boolean 
 
 export function scopeSkipsSiblingInstall(scopeCfg: ScopeConfig): boolean {
   if (scopeCfg.siblingInstall === false) return true
-  const hasMonorepos = (scopeCfg.monorepos?.length ?? 0) > 0
-  const hasOverrides =
-    scopeCfg.packages !== undefined && Object.keys(scopeCfg.packages).length > 0
-  if (hasMonorepos || hasOverrides) return false
+  if (scopeHasLocalInstallHints(scopeCfg)) return false
   return scopeRegistryIsPublicNpm(scopeCfg.registry)
 }
 
 export function loadConsumerScopesManifest(path: string): ConsumerScopesManifest {
-  return JSON.parse(readFileSync(path, 'utf8')) as ConsumerScopesManifest
+  const raw = JSON.parse(readFileSync(path, 'utf8')) as ConsumerScopesManifest
+  return normalizeConsumerScopesManifest(raw)
 }
 
 export function loadConsumerScopesForRepo(
@@ -86,27 +90,29 @@ function discoverMonorepoPackages(monorepoRoot: string): Record<string, string> 
   return map
 }
 
-function monorepoRoot(
+function checkoutRootDir(
   repoRoot: string,
-  mono: MonorepoConfig,
+  checkout: CheckoutRootConfig,
   env: NodeJS.ProcessEnv,
 ): string | null {
-  const root = resolveRootFromEnv(env, mono.rootEnv, mono.defaultRoot, repoRoot)
-  const marker = mono.marker ?? 'package.json'
+  const root = resolveRootFromEnv(env, checkout.rootEnv, checkout.defaultRoot, repoRoot)
+  const marker = checkout.marker ?? 'package.json'
   if (!existsSync(join(root, marker))) return null
   return root
 }
 
-function resolveFromMonorepo(
+function resolveFromCheckoutRoot(
   repoRoot: string,
-  mono: MonorepoConfig,
+  checkout: CheckoutRootConfig,
   shortName: string,
   env: NodeJS.ProcessEnv,
 ): string | null {
-  const root = monorepoRoot(repoRoot, mono, env)
+  const root = checkoutRootDir(repoRoot, checkout, env)
   if (!root) return null
 
-  const packages = mono.packages ?? (mono.discoverPackages ? discoverMonorepoPackages(root) : {})
+  const packages =
+    checkout.packages ??
+    (checkoutDiscoversUnderPackages(checkout) ? discoverMonorepoPackages(root) : {})
   const rel = packages[shortName]
   if (!rel) return null
 
@@ -150,8 +156,8 @@ export function resolveSiblingInstallPath(
     return resolvePackageOverride(repoRoot, override, env)
   }
 
-  for (const mono of scopeCfg.monorepos ?? []) {
-    const path = resolveFromMonorepo(repoRoot, mono, parsed.shortName, env)
+  for (const checkout of mergeScopeCheckoutRoots(scopeCfg)) {
+    const path = resolveFromCheckoutRoot(repoRoot, checkout, parsed.shortName, env)
     if (path) return path
   }
 

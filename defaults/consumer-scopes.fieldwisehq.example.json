@@ -1,0 +1,32 @@
+{
+  "_doc": "Copy to ~/.config/foothold/consumer-scopes.fieldwisehq.json — overrides committed desk paths without duplicating per-repo files.",
+  "registryOnlyEnv": ["CONSUMER_REGISTRY_ONLY"],
+  "probePackages": ["@accord-labs/trustbase-core"],
+  "scopes": {
+    "@accord-labs": {
+      "registry": "https://npm.pkg.github.com",
+      "checkouts": [
+        {
+          "id": "trustbase-ts",
+          "layout": "packages-monorepo",
+          "rootEnv": "TRUSTBASE_TS_ROOT",
+          "defaultRoot": "/absolute/or/relative/path/to/trustbase-ts",
+          "marker": "packages/core/package.json",
+          "packages": {
+            "trustbase-core": "packages/core",
+            "trustbase-sdk": "packages/sdk"
+          }
+        }
+      ]
+    },
+    "@fieldwisehq": {
+      "registry": "https://npm.pkg.github.com",
+      "deskRoot": {
+        "id": "fieldwisehq",
+        "rootEnv": "FIELDWISEHQ_ROOT",
+        "defaultRoot": "/path/to/fieldwisehq",
+        "marker": "fieldwise-canvas/package.json"
+      }
+    }
+  }
+}

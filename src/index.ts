@@ -1,5 +1,7 @@
 export type {
+  CheckoutRootConfig,
   ConsumerScopesManifest,
+  DeskRootConfig,
   MonorepoConfig,
   PackageOverrideConfig,
   ScopeConfig,
@@ -103,6 +105,11 @@ export {
   resolveSiblingInstallPath,
   scopePatternFromManifest,
 } from './discovery/manifest.js'
+export {
+  mergeScopeCheckoutRoots,
+  normalizeConsumerScopesManifest,
+  scopeHasLocalInstallHints,
+} from './discovery/normalize-scopes.js'
 export { runConsumerInstall, type ConsumerInstallOptions } from './install/consumer-install.js'
 export {
   applySiblingPortals,
