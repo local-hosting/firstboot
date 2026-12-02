@@ -1,6 +1,6 @@
 {
   "name": "foothold",
-  "version": "0.0.14",
+  "version": "0.0.15",
   "description": "Desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
   "type": "module",
   "license": "MIT",

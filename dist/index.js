@@ -65,6 +65,7 @@ import {
   planAlignPackageJson,
   planSiblingPortals,
   probeGitHubPackages,
+  probeGitHubPackagesWrite,
   readGitHubPackagesToken,
   readPackageRuntimeHints,
   registryBundleHash,
@@ -96,6 +97,7 @@ import {
   runFootholdInstall,
   runGraphCheck,
   runGraphSync,
+  runPublish,
   satisfiesVersion,
   scanManyRepos,
   scanRepoForLeaks,
@@ -107,7 +109,7 @@ import {
   syncDesk,
   userConsumerScopesCandidates,
   writeConsumerRegistryFiles
-} from "./chunk-XWEAB4C6.js";
+} from "./chunk-DJ24N3ZP.js";
 export {
   DEFAULT_GRAPH_SCRIPTS,
   POLICY_BLOCKS,
@@ -175,6 +177,7 @@ export {
   planAlignPackageJson,
   planSiblingPortals,
   probeGitHubPackages,
+  probeGitHubPackagesWrite,
   readGitHubPackagesToken,
   readPackageRuntimeHints,
   registryBundleHash,
@@ -206,6 +209,7 @@ export {
   runFootholdInstall,
   runGraphCheck,
   runGraphSync,
+  runPublish,
   satisfiesVersion,
   scanManyRepos,
   scanRepoForLeaks,

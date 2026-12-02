@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 import { applyEnsureToProcess } from './auth/ensure.js'
+import {
+  TOKEN_EXPORT_REFUSED_MESSAGE,
+  isAgentCapturedStdout,
+} from './auth/token-export-guard.js'
 import { createEphemeralRegistryAuth } from './auth/ephemeral.js'
 import { probeGitHubPackages } from './auth/probe.js'
 import { readGitHubPackagesToken } from './auth/token.js'
@@ -50,6 +54,7 @@ import {
 } from './scan/leaks.js'
 import { formatDoctorReport, runDoctor } from './workspace/doctor.js'
 import { formatDeskSyncReport, syncDesk } from './workspace/desk.js'
+import { runPublish } from './publish/run.js'
 
 const argv = process.argv.slice(2)
 const command = argv[0]
@@ -75,12 +80,13 @@ function packageRootFromCli(): string {
 async function main(): Promise<void> {
   if (!command || command === 'help' || flag('--help')) {
     console.log(`usage:
-  foothold ensure [--export]
+  foothold ensure [--export]   # --export refused under Cursor/agent (stdout capture)
   foothold write [--literal] [--check] [--dry-run] [--cwd path] [--template npmrc]
   foothold probe [--cwd path]
   foothold consumer-install [--cwd path]
   foothold install [--cwd path] [--dry-run] [--] [yarn-install-args...]
   foothold run [--literal-auth] [--cwd path] -- <command> [args...]
+  foothold publish [--cwd path] --confirm -- <command> [args...]
   foothold init [--cwd path] [--copy-examples]
   foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--brand-scan file] [--staged] [--json]
   foothold adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
@@ -104,6 +110,10 @@ async function main(): Promise<void> {
         process.exit(1)
       }
       if (flag('--export')) {
+        if (isAgentCapturedStdout()) {
+          console.error(`❌ ${TOKEN_EXPORT_REFUSED_MESSAGE}`)
+          process.exit(1)
+        }
         for (const [k, v] of Object.entries(result.exports)) {
           console.log(`export ${k}=${JSON.stringify(v)}`)
         }
@@ -193,6 +203,24 @@ async function main(): Promise<void> {
         process.exit(result.status)
       }
       break
+    }
+    case 'publish': {
+      const dash = argv.indexOf('--')
+      if (dash === -1 || dash + 1 >= argv.length) {
+        console.error('usage: foothold publish [--cwd path] --confirm -- <command> [args...]')
+        process.exit(1)
+      }
+      const result = await runPublish({
+        repoRoot: repoRoot(),
+        command: argv.slice(dash + 1),
+        confirm: flag('--confirm'),
+        skipProbe: flag('--skip-probe'),
+        skipWriteProbe: flag('--skip-write-probe'),
+      })
+      if (result.message) {
+        console.error(`❌ ${result.message}`)
+      }
+      process.exit(result.status)
     }
     case 'run': {
       const dash = argv.indexOf('--')

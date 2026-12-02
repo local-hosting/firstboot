@@ -3946,6 +3946,126 @@ function deskToCheckouts(desk, consumerRelPath) {
   });
 }
 
+// src/auth/probe-write.ts
+import { execSync as execSync3 } from "child_process";
+var DEFAULT_REGISTRY = "https://npm.pkg.github.com";
+async function probeGitHubPackagesWrite(token, registry = DEFAULT_REGISTRY, env = process.env) {
+  const normalized = normalizeToken(token);
+  const ghWrite = readGhWritePackagesHint(env);
+  if (ghWrite === false) {
+    return {
+      ok: false,
+      message: "GitHub CLI token lacks write:packages \u2014 run: gh auth refresh -h github.com -s write:packages,read:packages"
+    };
+  }
+  try {
+    const res = await fetch(`${registry}/-/whoami`, {
+      headers: {
+        Authorization: `Bearer ${normalized}`,
+        Accept: "application/json"
+      }
+    });
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        message: "GitHub Packages rejected token (401/403). Use a PAT or gh auth with write:packages and authorize SSO for the org."
+      };
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: `GitHub Packages whoami failed: HTTP ${res.status}`
+      };
+    }
+    const body = await res.json();
+    const username = typeof body.username === "string" ? body.username : void 0;
+    if (!username) {
+      return { ok: false, message: "GitHub Packages whoami returned no username" };
+    }
+    return { ok: true, username };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err)
+    };
+  }
+}
+function readGhWritePackagesHint(env) {
+  if (env.FOOTHOLD_SKIP_GH_WRITE_SCOPE_CHECK === "1") return null;
+  try {
+    const out = execSync3("gh auth status 2>&1", {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    const combined = out.toLowerCase();
+    if (combined.includes("write:packages")) return true;
+    if (combined.includes("read:packages")) return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+// src/publish/run.ts
+import { spawnSync as spawnSync5 } from "child_process";
+async function runPublish(options) {
+  if (!options.confirm) {
+    return {
+      status: 1,
+      message: "Refusing registry publish without --confirm. Usage: foothold publish --confirm -- <command> [args...]"
+    };
+  }
+  if (options.command.length === 0) {
+    return {
+      status: 1,
+      message: "Missing publish command. Usage: foothold publish --confirm -- <command> [args...]"
+    };
+  }
+  const ensured = applyEnsureToProcess();
+  if (!ensured.ok || !ensured.token) {
+    return {
+      status: 1,
+      message: ensured.message ?? "GitHub Packages auth required (foothold ensure)"
+    };
+  }
+  if (!options.skipProbe) {
+    const readProbe = await probeGitHubPackages(options.repoRoot);
+    if (!readProbe.ok) {
+      return {
+        status: 1,
+        message: readProbe.message ?? "GitHub Packages read probe failed"
+      };
+    }
+  }
+  if (!options.skipWriteProbe) {
+    const writeProbe = await probeGitHubPackagesWrite(ensured.token);
+    if (!writeProbe.ok) {
+      return {
+        status: 1,
+        message: writeProbe.message ?? "GitHub Packages publish auth probe failed"
+      };
+    }
+    console.log(`\u2705 publish auth ok (${writeProbe.username})`);
+  }
+  const childEnv = { ...process.env, FOOTHOLD_PUBLISH: "1" };
+  try {
+    Object.assign(childEnv, createEphemeralRegistryAuth(options.repoRoot, ensured.token).env);
+  } catch (err) {
+    return {
+      status: 1,
+      message: `registry auth: ${err instanceof Error ? err.message : String(err)}`
+    };
+  }
+  const [cmd, ...args] = options.command;
+  const r = spawnSync5(cmd, args, {
+    cwd: options.repoRoot,
+    stdio: "inherit",
+    shell: false,
+    env: childEnv
+  });
+  return { status: r.status ?? 1 };
+}
+
 export {
   normalizeToken,
   readGitHubPackagesToken,
@@ -4065,5 +4185,7 @@ export {
   inspectDeskRepo,
   syncDesk,
   formatDeskSyncReport,
-  deskToCheckouts
+  deskToCheckouts,
+  probeGitHubPackagesWrite,
+  runPublish
 };

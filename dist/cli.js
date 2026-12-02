@@ -41,10 +41,29 @@ import {
   runGraphSync,
   runPortalsApply,
   runPortalsRestore,
+  runPublish,
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-XWEAB4C6.js";
+} from "./chunk-DJ24N3ZP.js";
+
+// src/auth/token-export-guard.ts
+function isAgentCapturedStdout(env = process.env) {
+  if (env.FOOTHOLD_ALLOW_TOKEN_EXPORT === "1") {
+    return false;
+  }
+  if (env.CURSOR_AGENT) {
+    return true;
+  }
+  if (env.AGENT_TRANSCRIPTS) {
+    return true;
+  }
+  if (env.CLAUDECODE || env.CLAUDE_CODE || env.AIDER || env.CONTINUE_AGENT) {
+    return true;
+  }
+  return false;
+}
+var TOKEN_EXPORT_REFUSED_MESSAGE = "Refusing to print auth tokens into agent-captured stdout. Use `foothold run -- \u2026` or `foothold publish --confirm -- \u2026` (tokens stay in process env). Override only in a trusted human TTY: FOOTHOLD_ALLOW_TOKEN_EXPORT=1";
 
 // src/cli.ts
 import { copyFileSync, mkdirSync } from "fs";
@@ -69,12 +88,13 @@ function packageRootFromCli() {
 async function main() {
   if (!command || command === "help" || flag("--help")) {
     console.log(`usage:
-  foothold ensure [--export]
+  foothold ensure [--export]   # --export refused under Cursor/agent (stdout capture)
   foothold write [--literal] [--check] [--dry-run] [--cwd path] [--template npmrc]
   foothold probe [--cwd path]
   foothold consumer-install [--cwd path]
   foothold install [--cwd path] [--dry-run] [--] [yarn-install-args...]
   foothold run [--literal-auth] [--cwd path] -- <command> [args...]
+  foothold publish [--cwd path] --confirm -- <command> [args...]
   foothold init [--cwd path] [--copy-examples]
   foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--brand-scan file] [--staged] [--json]
   foothold adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
@@ -97,6 +117,10 @@ async function main() {
         process.exit(1);
       }
       if (flag("--export")) {
+        if (isAgentCapturedStdout()) {
+          console.error(`\u274C ${TOKEN_EXPORT_REFUSED_MESSAGE}`);
+          process.exit(1);
+        }
         for (const [k, v] of Object.entries(result.exports)) {
           console.log(`export ${k}=${JSON.stringify(v)}`);
         }
@@ -185,6 +209,24 @@ async function main() {
         process.exit(result.status);
       }
       break;
+    }
+    case "publish": {
+      const dash = argv.indexOf("--");
+      if (dash === -1 || dash + 1 >= argv.length) {
+        console.error("usage: foothold publish [--cwd path] --confirm -- <command> [args...]");
+        process.exit(1);
+      }
+      const result = await runPublish({
+        repoRoot: repoRoot(),
+        command: argv.slice(dash + 1),
+        confirm: flag("--confirm"),
+        skipProbe: flag("--skip-probe"),
+        skipWriteProbe: flag("--skip-write-probe")
+      });
+      if (result.message) {
+        console.error(`\u274C ${result.message}`);
+      }
+      process.exit(result.status);
     }
     case "run": {
       const dash = argv.indexOf("--");

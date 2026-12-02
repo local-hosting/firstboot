@@ -31,12 +31,13 @@ Foothold is that shared tool once, so product repos stay thin.
 ## What it does
 
 1. **Auth** — find a GitHub Packages token and write the `.npmrc` / `.yarnrc.yml` your scopes need.
-2. **Install** — run Yarn; if a dependency is checked out next to you, use that folder; otherwise use the registry.
-3. **Postinstall links** — when you clone a sibling later, hook it up without a full re-solve ritual.
-4. **Doctor** — check that your local layout of related repos still makes sense on this machine.
-5. **Scan** — catch leaked tokens (and optional brand needles from your config).
-6. **Deps / graph** — keep dependency policy and browser/`exports` resolve policy consistent across those repos.
-7. **`foothold/vite`** — Vite/Vitest plugins that resolve sibling packages through real `package.json` `exports` (so you do not hand-roll resolve aliases).
+2. **Publish** — `foothold publish --confirm -- …` runs ensure + read/write probes, ephemeral registry auth, then your repo publish script (no ad-hoc env gates).
+3. **Install** — run Yarn; if a dependency is checked out next to you, use that folder; otherwise use the registry.
+4. **Postinstall links** — when you clone a sibling later, hook it up without a full re-solve ritual.
+5. **Doctor** — check that your local layout of related repos still makes sense on this machine.
+6. **Scan** — catch leaked tokens (and optional brand needles from your config).
+7. **Deps / graph** — keep dependency policy and browser/`exports` resolve policy consistent across those repos.
+8. **`foothold/vite`** — Vite/Vitest plugins that resolve sibling packages through real `package.json` `exports` (so you do not hand-roll resolve aliases).
 
 ## Quick start
 

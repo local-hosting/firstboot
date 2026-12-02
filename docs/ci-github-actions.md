@@ -70,7 +70,7 @@ permissions:
 - uses: westlane/foothold/.github/actions/install@<full-sha>
   with:
     immutable: 'true'
-- run: yarn publish:registry   # or your publish script
+- run: foothold publish --confirm -- bash scripts/publish-registry.sh
 ```
 
 ## Policy scan
