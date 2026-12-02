@@ -13,6 +13,8 @@ env:
   FOOTHOLD_SCOPES_PATH: .github/foothold/consumer-scopes.json
   CONSUMER_SCOPES_PATH: .github/foothold/consumer-scopes.json
   YARN_ENABLE_SCRIPTS: '0'
+  # Cross-org private packages (e.g. @accord-labs/*). Same-org deps work with github.token alone.
+  PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
 
 steps:
   - uses: actions/checkout@v4
@@ -30,7 +32,7 @@ Pin **`install`** and **`scan`** at the **same full git SHA**. Use examples unde
 
 ## What the action does
 
-- Sets **`NODE_AUTH_TOKEN`** from the job token unless `inputs.token` is set (default: **`github.token`**).
+- Sets **`NODE_AUTH_TOKEN`** in order: `inputs.token` → job/workflow env **`PACKAGES_TOKEN`** → **`github.token`**.
 - Runs **`foothold write`** + **`foothold install`** for the consumer repo.
 - Uses **`.github/foothold/consumer-scopes.json`** when `FOOTHOLD_SCOPES_PATH` is set; otherwise the action’s bundled `consumer-scopes.ci.json`.
 
@@ -48,9 +50,9 @@ Org **Settings → Actions → Workflow permissions** should allow the token to 
 The action sends a valid token. The registry still returns **403** when:
 
 1. **Same org** — the package has not granted **this repository** (or org) read on GitHub Packages. Fix: package **Manage Actions access**, or **Inherit access from source repository**, or **Internal** visibility (plan-dependent).
-2. **Other org** (`@other-scope/...`) — that org must grant this repo/org package or **git** read, unless CI uses **checkouts** (portals) instead of registry-only install.
+2. **Other org** (`@other-scope/...`) — GitHub Packages cannot grant cross-org private package access via package settings alone. Put a classic PAT with **`read:packages`** on the **consuming** org as **`PACKAGES_TOKEN`**, then set job env `PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}`. The install action picks it up — no per-step `with: token`.
 
-Foothold does not bypass package ACLs. Fix policy in the **owning org** (package or repo settings) or use desk **`checkouts`** in the consumer’s `consumer-scopes.json` (see `registryOnlyEnv` / `GITHUB_ACTIONS`). Cross-org package names and grant steps belong in **consumer** or **desk** docs — not in foothold.
+Foothold does not bypass package ACLs. Same-org: fix package Actions access. Cross-org: org secret **`PACKAGES_TOKEN`** (or temporary desk **`checkouts`**).
 
 ## Cross-org consumers
 

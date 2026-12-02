@@ -16,7 +16,7 @@ inputs:
     required: false
     default: '.'
   token:
-    description: Optional override for NODE_AUTH_TOKEN. Default is github.token (workflow needs permissions.packages read).
+    description: Optional override for NODE_AUTH_TOKEN. Prefer job env PACKAGES_TOKEN (from org secret) for cross-org packages; else github.token.
     required: false
     default: ''
 runs:
@@ -32,7 +32,8 @@ runs:
         GITHUB_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
-        export NODE_AUTH_TOKEN="${INPUT_TOKEN:-$GITHUB_TOKEN}"
+        # input token → job/workflow env PACKAGES_TOKEN → github.token (same-org packages)
+        export NODE_AUTH_TOKEN="${INPUT_TOKEN:-${PACKAGES_TOKEN:-$GITHUB_TOKEN}}"
         # Persist for later job steps (`yarn ci`, publish) that read committed .yarnrc.yml.
         if [[ -n "${GITHUB_ENV:-}" ]]; then
           {
