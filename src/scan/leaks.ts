@@ -4,7 +4,12 @@ import { join, relative } from 'node:path'
 import type { BrandScanManifest } from '../types/brand-scan.js'
 import type { LeakFinding, LeakScanOptions, LeakScanSummary } from '../types/leak-scan.js'
 import { loadBrandScanForRepo, pathMatchesBrandScan } from './brand-config.js'
-import { FORBIDDEN_COMMITTED_PATHS, LINE_RULES } from './patterns.js'
+import {
+  FORBIDDEN_COMMITTED_PATHS,
+  isGithubWorkflowFile,
+  LINE_RULES,
+  WORKFLOW_PACKAGE_TOKEN_RULES,
+} from './patterns.js'
 
 const MAX_FILE_BYTES = 512 * 1024
 
@@ -81,6 +86,20 @@ export function scanTextContent(
           snippet: redactSnippet(line),
           message: rule.message,
         })
+      }
+    }
+    if (isGithubWorkflowFile(relPath)) {
+      for (const rule of WORKFLOW_PACKAGE_TOKEN_RULES) {
+        if (rule.test(line)) {
+          findings.push({
+            rule: rule.id,
+            repoRoot,
+            path: relPath,
+            line: i + 1,
+            snippet: redactSnippet(line),
+            message: rule.message,
+          })
+        }
       }
     }
   }
@@ -273,6 +292,21 @@ export function scanManyRepos(
       env: options.env,
     }),
   )
+}
+
+export function scanWorkflowPackageTokenPolicy(repoRoot: string): LeakFinding[] {
+  const workflowsDir = join(repoRoot, '.github/workflows')
+  if (!existsSync(workflowsDir)) {
+    return []
+  }
+  const findings: LeakFinding[] = []
+  for (const name of readdirSync(workflowsDir)) {
+    if (!/\.ya?ml$/i.test(name)) continue
+    const rel = `.github/workflows/${name}`
+    const content = readFileSync(join(workflowsDir, name), 'utf8')
+    findings.push(...scanTextContent(repoRoot, rel, content, null))
+  }
+  return findings.filter((f) => f.rule === 'workflow-package-token-secret')
 }
 
 export function formatScanReport(summaries: LeakScanSummary[]): string {

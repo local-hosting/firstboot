@@ -100,13 +100,14 @@ import {
   scanManyRepos,
   scanRepoForLeaks,
   scanTextContent,
+  scanWorkflowPackageTokenPolicy,
   scopeHasLocalInstallHints,
   scopePatternFromManifest,
   scopedRegistriesFromManifest,
   syncDesk,
   userConsumerScopesCandidates,
   writeConsumerRegistryFiles
-} from "./chunk-GKMJNTOD.js";
+} from "./chunk-IK3KUR6O.js";
 export {
   DEFAULT_GRAPH_SCRIPTS,
   POLICY_BLOCKS,
@@ -209,6 +210,7 @@ export {
   scanManyRepos,
   scanRepoForLeaks,
   scanTextContent,
+  scanWorkflowPackageTokenPolicy,
   scopeHasLocalInstallHints,
   scopePatternFromManifest,
   scopedRegistriesFromManifest,
