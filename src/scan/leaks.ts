@@ -5,6 +5,11 @@ import type { BrandScanManifest } from '../types/brand-scan.js'
 import type { LeakFinding, LeakScanOptions, LeakScanSummary } from '../types/leak-scan.js'
 import { loadBrandScanForRepo, pathMatchesBrandScan } from './brand-config.js'
 import {
+  resolveCursorGitHistoryMode,
+  scanGitCommitMessages,
+  scanOpenPullRequestAttribution,
+} from './cursor-attribution.js'
+import {
   FORBIDDEN_COMMITTED_PATHS,
   isGithubWorkflowFile,
   LINE_RULES,
@@ -193,6 +198,7 @@ export function scanRepoForLeaks(options: LeakScanOptions): LeakScanSummary {
       findings.push(...scanTextContent(repoRoot, row.path, row.content, brandScan))
     }
     filesScanned = Math.max(stagedPaths.length, added.length)
+    // Staged mode stays file-diff only; commit/PR attribution runs on full scans (CI).
     return { repoRoot, findings, filesScanned }
   }
 
@@ -247,6 +253,13 @@ export function scanRepoForLeaks(options: LeakScanOptions): LeakScanSummary {
     findings.push(...scanTextContent(repoRoot, rel, content, brandScan))
   }
 
+  const env = options.env ?? process.env
+  const historyMode = options.cursorGitHistory ?? resolveCursorGitHistoryMode(env)
+  findings.push(...scanGitCommitMessages(repoRoot, { mode: historyMode }))
+  if (options.cursorPrBody !== false) {
+    findings.push(...scanOpenPullRequestAttribution(repoRoot, env))
+  }
+
   return { repoRoot, findings, filesScanned }
 }
 
@@ -282,7 +295,13 @@ export function discoverGitRepos(parentDir: string, depth = 1): string[] {
 
 export function scanManyRepos(
   repoRoots: string[],
-  options: { staged?: boolean; brandScan?: BrandScanManifest | null; env?: NodeJS.ProcessEnv } = {},
+  options: {
+    staged?: boolean
+    brandScan?: BrandScanManifest | null
+    env?: NodeJS.ProcessEnv
+    cursorGitHistory?: 'off' | 'range' | 'all'
+    cursorPrBody?: boolean
+  } = {},
 ): LeakScanSummary[] {
   return repoRoots.map((repoRoot) =>
     scanRepoForLeaks({
@@ -290,6 +309,8 @@ export function scanManyRepos(
       staged: options.staged,
       brandScan: options.brandScan,
       env: options.env,
+      cursorGitHistory: options.cursorGitHistory,
+      cursorPrBody: options.cursorPrBody,
     }),
   )
 }

@@ -1,7 +1,7 @@
 # Composite — fail CI when git-tracked files contain literal registry tokens / PATs.
 # CLI comes from this action's git SHA (committed dist/), not a separate npm pin.
 name: foothold scan
-description: Run foothold scan; exit non-zero when literal registry tokens, repo workflow package secrets (GH_PAT/NPM_TOKEN/TF_PACKAGES), PATs, or configured brand needles are found
+description: Run foothold scan; exit non-zero on literal registry tokens, workflow package secrets, PATs, brand needles, or Cursor attribution in commit messages / PR bodies
 inputs:
   working-directory:
     description: Repo root to scan (default checkout root)
