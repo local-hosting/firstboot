@@ -16,16 +16,43 @@ type ScopeConfig = {
     registry?: string;
     /** When false, never portal packages in this scope (registry / npm install only). */
     siblingInstall?: boolean;
-    monorepos?: MonorepoConfig[];
+    /**
+     * Local checkout roots: one directory on disk that hosts one or more npm packages
+     * (workspace `packages/*` layout — e.g. platform-monorepo).
+     */
+    checkouts?: CheckoutRootConfig[];
+    /**
+     * Multi-repo desk anchor (sibling git repos under one org folder). Does not scan
+     * `packages/*`; sibling packages resolve via org-folder layout after package overrides.
+     */
+    deskRoot?: DeskRootConfig;
+    /** @deprecated Alias for `checkouts` — still accepted when loading JSON. */
+    monorepos?: CheckoutRootConfig[];
     packages?: Record<string, PackageOverrideConfig>;
 };
-type MonorepoConfig = {
+/** One resolved directory tree used for local package linking and doctor checkouts. */
+type CheckoutRootConfig = {
     id: string;
     rootEnv?: string;
     defaultRoot: string;
     marker?: string;
+    /**
+     * Scan `{root}/packages/*` for publishable package.json names (workspace monorepo).
+     * @deprecated Prefer `discoverUnderPackages` in new manifests.
+     */
     discoverPackages?: boolean;
+    /** When true, map packages under `{root}/packages/*`. */
+    discoverUnderPackages?: boolean;
     packages?: Record<string, string>;
+    /** Default `packages-monorepo`. */
+    layout?: 'packages-monorepo' | 'sibling-repos';
+};
+/** Desk-level root for many sibling repositories (one git repo per package). */
+type DeskRootConfig = {
+    id: string;
+    rootEnv?: string;
+    defaultRoot: string;
+    marker?: string;
 };
 type PackageOverrideConfig = {
     registry?: string;
@@ -36,6 +63,8 @@ type PackageOverrideConfig = {
     requireBuilt?: string;
     skipEnv?: string;
 };
+/** @deprecated Use `CheckoutRootConfig`. */
+type MonorepoConfig = CheckoutRootConfig;
 
 /** Directory containing desk foothold policy (`.github/foothold` or `foothold/`). */
 declare function findDeskFootholdDir(repoRoot: string, maxLevels?: number): string | null;
@@ -364,6 +393,15 @@ declare function isRegistryOnly(manifest: ConsumerScopesManifest, env: NodeJS.Pr
 declare function scopePatternFromManifest(manifest: ConsumerScopesManifest): RegExp | null;
 declare function manifestOrEmpty(manifest: ConsumerScopesManifest | null): ConsumerScopesManifest;
 
+type RawScopeConfig = ScopeConfig & {
+    monorepos?: CheckoutRootConfig[];
+    checkouts?: CheckoutRootConfig[];
+};
+declare function mergeScopeCheckoutRoots(scope: RawScopeConfig): CheckoutRootConfig[];
+declare function scopeHasLocalInstallHints(scope: ScopeConfig): boolean;
+/** Normalize parsed JSON (legacy `monorepos` → `checkouts`). */
+declare function normalizeConsumerScopesManifest(raw: ConsumerScopesManifest): ConsumerScopesManifest;
+
 type ConsumerInstallOptions = {
     repoRoot?: string;
     manifestPath?: string;
@@ -387,7 +425,7 @@ type SiblingPortalPlan = {
     block: (typeof DEP_BLOCKS)[number];
 };
 /**
- * Prefer manifest overrides/monorepos; always fall back to org-folder layout
+ * Prefer manifest overrides/checkouts; always fall back to org-folder layout
  * even when there is no consumer-scopes.json (sibling git repos).
  */
 declare function resolveSiblingForInstall(repoRoot: string, packageName: string, manifest: ConsumerScopesManifest | null, env?: NodeJS.ProcessEnv): string | null;
@@ -568,7 +606,7 @@ type WriteRegistryResult = {
 declare function writeConsumerRegistryFiles(options: WriteRegistryOptions): WriteRegistryResult;
 
 type WorkspaceCheckout = {
-    /** Stable id (often matches consumer-scopes monorepo id). */
+    /** Stable id (often matches consumer-scopes checkout or deskRoot id). */
     id: string;
     /** Path relative to the consumer repo root. */
     path: string;
@@ -750,4 +788,4 @@ declare function checkRuntime(config: WorkspaceRuntimeConfig, probe: RuntimeProb
  */
 declare function satisfiesVersion(actualRaw: string, rangeRaw: string): boolean;
 
-export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type BrandScanManifest, type BrowserGraphCheckOptions, type BrowserGraphViolation, type CheckoutReport, type ConfigAuditReport, type ConfigShadowReport, type ConsumerGraphManifest, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, DEFAULT_GRAPH_SCRIPTS, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyGraphPolicy, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type GraphCheckOptions, type GraphCheckReport, type GraphCheckStep, type GraphSyncReport, type LeakFinding, type LeakRuleId, type LeakScanSummary, type MonorepoConfig, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProveStepResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignConsumerNpmResolutionsFile, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkBrowserSourceGraph, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatBrowserGraphViolations, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatGraphCheckReport, formatGraphSyncReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadBrandScanForRepo, loadBrandScanManifest, loadConsumerGraphManifest, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeYarnrcYaml, normalizeToken, npmrcTemplateHash, orgNamedDependencyPolicyCandidates, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveBrandScanPath, resolveConsumerGraphPath, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveGraphConfigForRepo, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, runGraphCheck, runGraphSync, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };
+export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type BrandScanManifest, type BrowserGraphCheckOptions, type BrowserGraphViolation, type CheckoutReport, type CheckoutRootConfig, type ConfigAuditReport, type ConfigShadowReport, type ConsumerGraphManifest, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, DEFAULT_GRAPH_SCRIPTS, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyGraphPolicy, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskRootConfig, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type GraphCheckOptions, type GraphCheckReport, type GraphCheckStep, type GraphSyncReport, type LeakFinding, type LeakRuleId, type LeakScanSummary, type MonorepoConfig, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProveStepResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignConsumerNpmResolutionsFile, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkBrowserSourceGraph, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatBrowserGraphViolations, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatGraphCheckReport, formatGraphSyncReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadBrandScanForRepo, loadBrandScanManifest, loadConsumerGraphManifest, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeScopeCheckoutRoots, mergeYarnrcYaml, normalizeConsumerScopesManifest, normalizeToken, npmrcTemplateHash, orgNamedDependencyPolicyCandidates, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveBrandScanPath, resolveConsumerGraphPath, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveGraphConfigForRepo, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, runGraphCheck, runGraphSync, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scopeHasLocalInstallHints, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };

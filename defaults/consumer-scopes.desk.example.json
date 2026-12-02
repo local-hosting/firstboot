@@ -1,0 +1,32 @@
+{
+  "_doc": "Copy to ~/.config/foothold/consumer-scopes.my-org.json — overrides committed desk paths without duplicating per-repo files.",
+  "registryOnlyEnv": ["CONSUMER_REGISTRY_ONLY"],
+  "probePackages": ["@platform/platform-core"],
+  "scopes": {
+    "@platform": {
+      "registry": "https://npm.pkg.github.com",
+      "checkouts": [
+        {
+          "id": "platform-monorepo",
+          "layout": "packages-monorepo",
+          "rootEnv": "PLATFORM_MONOREPO_ROOT",
+          "defaultRoot": "/absolute/or/relative/path/to/platform-monorepo",
+          "marker": "packages/core/package.json",
+          "packages": {
+            "platform-core": "packages/core",
+            "platform-sdk": "packages/sdk"
+          }
+        }
+      ]
+    },
+    "@my-org": {
+      "registry": "https://npm.pkg.github.com",
+      "deskRoot": {
+        "id": "my-org",
+        "rootEnv": "MY_ORG_ROOT",
+        "defaultRoot": "/path/to/my-org",
+        "marker": "my-org-canvas/package.json"
+      }
+    }
+  }
+}

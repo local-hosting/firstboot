@@ -13,7 +13,7 @@ import {
 } from '../src/workspace/load.js'
 
 describe('workspace doctor', () => {
-  it('derives checkouts from consumer-scopes monorepos and package overrides', () => {
+  it('derives checkouts from consumer-scopes checkouts and package overrides', () => {
     const checkouts = deriveCheckoutsFromScopes({
       scopes: {
         '@my-org': {
@@ -36,6 +36,23 @@ describe('workspace doctor', () => {
     })
     expect(checkouts.map((c) => c.id)).toEqual(['@my-org/did', 'platform'])
     expect(checkouts[1]?.path).toBe('../platform')
+  })
+
+  it('derives deskRoot for sibling-repo desks', () => {
+    const checkouts = deriveCheckoutsFromScopes({
+      scopes: {
+        '@product': {
+          deskRoot: {
+            id: 'product-desk',
+            defaultRoot: '..',
+            marker: 'app/package.json',
+          },
+        },
+      },
+    })
+    expect(checkouts).toEqual([
+      expect.objectContaining({ id: 'product-desk', path: '..', marker: 'app/package.json' }),
+    ])
   })
 
   it('reports ok when marker exists and missing when absent', () => {

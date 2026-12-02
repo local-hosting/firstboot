@@ -394,6 +394,51 @@ function resolveYarnrcTemplatePath(repoRoot, env = process.env, explicit) {
   return bundledExampleYarnrcPath();
 }
 
+// src/discovery/normalize-scopes.ts
+function checkoutWantsPackageDiscovery(cfg) {
+  return cfg.discoverUnderPackages === true || cfg.discoverPackages === true;
+}
+function mergeScopeCheckoutRoots(scope) {
+  const byId = /* @__PURE__ */ new Map();
+  for (const entry of scope.checkouts ?? []) {
+    byId.set(entry.id, entry);
+  }
+  for (const entry of scope.monorepos ?? []) {
+    if (!byId.has(entry.id)) byId.set(entry.id, entry);
+  }
+  return [...byId.values()];
+}
+function scopeHasLocalInstallHints(scope) {
+  if (scope.deskRoot) return true;
+  if ((scope.checkouts?.length ?? 0) > 0) return true;
+  if (scope.packages !== void 0 && Object.keys(scope.packages).length > 0) return true;
+  return false;
+}
+function normalizeScopeConfig(scope) {
+  const checkouts = mergeScopeCheckoutRoots(scope);
+  const { monorepos: _legacy, checkouts: _drop, ...rest } = scope;
+  return {
+    ...rest,
+    ...checkouts.length > 0 ? { checkouts } : {}
+  };
+}
+function normalizeConsumerScopesManifest(raw) {
+  const scopes = {};
+  for (const [scope, cfg] of Object.entries(raw.scopes ?? {})) {
+    scopes[scope] = normalizeScopeConfig(cfg);
+  }
+  return {
+    registryOnlyEnv: raw.registryOnlyEnv,
+    probePackages: raw.probePackages,
+    dedupePackages: raw.dedupePackages,
+    scopes,
+    _doc: raw._doc
+  };
+}
+function checkoutDiscoversUnderPackages(cfg) {
+  return checkoutWantsPackageDiscovery(cfg);
+}
+
 // src/discovery/paths.ts
 import { existsSync as existsSync3, readdirSync, readFileSync as readFileSync3 } from "fs";
 import { basename as basename2, join as join3, resolve as resolve2 } from "path";
@@ -491,13 +536,12 @@ function scopeRegistryIsPublicNpm(registry) {
 }
 function scopeSkipsSiblingInstall(scopeCfg) {
   if (scopeCfg.siblingInstall === false) return true;
-  const hasMonorepos = (scopeCfg.monorepos?.length ?? 0) > 0;
-  const hasOverrides = scopeCfg.packages !== void 0 && Object.keys(scopeCfg.packages).length > 0;
-  if (hasMonorepos || hasOverrides) return false;
+  if (scopeHasLocalInstallHints(scopeCfg)) return false;
   return scopeRegistryIsPublicNpm(scopeCfg.registry);
 }
 function loadConsumerScopesManifest(path) {
-  return JSON.parse(readFileSync4(path, "utf8"));
+  const raw = JSON.parse(readFileSync4(path, "utf8"));
+  return normalizeConsumerScopesManifest(raw);
 }
 function loadConsumerScopesForRepo(repoRoot, env = process.env, explicitPath) {
   const path = resolveConsumerScopesPath(repoRoot, env, explicitPath);
@@ -520,29 +564,29 @@ function listDeclaredScopedDeps(repoRoot) {
   }
   return [...names].sort();
 }
-function discoverMonorepoPackages(monorepoRoot2) {
-  const packagesDir = join4(monorepoRoot2, "packages");
+function discoverMonorepoPackages(monorepoRoot) {
+  const packagesDir = join4(monorepoRoot, "packages");
   if (!existsSync4(packagesDir)) return {};
   const map = {};
   for (const entry of readdirSync2(packagesDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const rel = join4("packages", entry.name);
-    if (existsSync4(join4(monorepoRoot2, rel, "package.json"))) {
+    if (existsSync4(join4(monorepoRoot, rel, "package.json"))) {
       map[entry.name] = rel;
     }
   }
   return map;
 }
-function monorepoRoot(repoRoot, mono, env) {
-  const root = resolveRootFromEnv(env, mono.rootEnv, mono.defaultRoot, repoRoot);
-  const marker = mono.marker ?? "package.json";
+function checkoutRootDir(repoRoot, checkout, env) {
+  const root = resolveRootFromEnv(env, checkout.rootEnv, checkout.defaultRoot, repoRoot);
+  const marker = checkout.marker ?? "package.json";
   if (!existsSync4(join4(root, marker))) return null;
   return root;
 }
-function resolveFromMonorepo(repoRoot, mono, shortName, env) {
-  const root = monorepoRoot(repoRoot, mono, env);
+function resolveFromCheckoutRoot(repoRoot, checkout, shortName, env) {
+  const root = checkoutRootDir(repoRoot, checkout, env);
   if (!root) return null;
-  const packages = mono.packages ?? (mono.discoverPackages ? discoverMonorepoPackages(root) : {});
+  const packages = checkout.packages ?? (checkoutDiscoversUnderPackages(checkout) ? discoverMonorepoPackages(root) : {});
   const rel = packages[shortName];
   if (!rel) return null;
   const abs = join4(root, rel);
@@ -569,8 +613,8 @@ function resolveSiblingInstallPath(repoRoot, packageName, manifest, env = proces
   if (override) {
     return resolvePackageOverride(repoRoot, override, env);
   }
-  for (const mono of scopeCfg.monorepos ?? []) {
-    const path = resolveFromMonorepo(repoRoot, mono, parsed.shortName, env);
+  for (const checkout of mergeScopeCheckoutRoots(scopeCfg)) {
+    const path = resolveFromCheckoutRoot(repoRoot, checkout, parsed.shortName, env);
     if (path) return path;
   }
   if (scopeSkipsSiblingInstall(scopeCfg)) {
@@ -846,8 +890,8 @@ function linkOptionalDedupePackages(repoRoot, manifest, env, log) {
   for (const { fromDependency, intoNodeModulesPath } of dedupe) {
     const fromRoot = resolveSiblingInstallPath(repoRoot, fromDependency, manifest, env);
     if (!fromRoot) continue;
-    const monorepoRoot2 = dirname2(dirname2(fromRoot));
-    const source = join7(monorepoRoot2, intoNodeModulesPath);
+    const monorepoRoot = dirname2(dirname2(fromRoot));
+    const source = join7(monorepoRoot, intoNodeModulesPath);
     const dest = join7(repoRoot, "node_modules", intoNodeModulesPath);
     if (!existsSync6(source)) continue;
     linkPackageDir(dest, source, log);
@@ -2953,13 +2997,22 @@ function loadConsumerWorkspaceManifest(path) {
 function deriveCheckoutsFromScopes(manifest) {
   const byId = /* @__PURE__ */ new Map();
   for (const [scope, cfg] of Object.entries(manifest.scopes)) {
-    for (const mono of cfg.monorepos ?? []) {
-      byId.set(mono.id, {
-        id: mono.id,
-        path: mono.defaultRoot,
-        marker: mono.marker ?? "package.json",
+    if (cfg.deskRoot) {
+      byId.set(cfg.deskRoot.id, {
+        id: cfg.deskRoot.id,
+        path: cfg.deskRoot.defaultRoot,
+        marker: cfg.deskRoot.marker ?? "package.json",
         required: true,
-        rootEnv: mono.rootEnv
+        rootEnv: cfg.deskRoot.rootEnv
+      });
+    }
+    for (const checkout of mergeScopeCheckoutRoots(cfg)) {
+      byId.set(checkout.id, {
+        id: checkout.id,
+        path: checkout.defaultRoot,
+        marker: checkout.marker ?? "package.json",
+        required: true,
+        rootEnv: checkout.rootEnv
       });
     }
     for (const [shortName, pkg] of Object.entries(cfg.packages ?? {})) {
@@ -3616,6 +3669,9 @@ export {
   resolveConsumerScopesPath,
   resolveNpmrcTemplatePath,
   resolveYarnrcTemplatePath,
+  mergeScopeCheckoutRoots,
+  scopeHasLocalInstallHints,
+  normalizeConsumerScopesManifest,
   parseScopedPackageName,
   consumerOrgFolderName,
   findOrgFolder,
