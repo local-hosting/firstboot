@@ -29,6 +29,10 @@ In `consumer-graph.json` (or desk policy `graph`):
 
 Set `"typecheckParity": { "enabled": false }` to skip the step.
 
+## Run `tsc` via graph check
+
+List the repo’s `package.json` script in `consumer-graph.json` **`scripts`** (for example `["typecheck"]`). `foothold graph check` runs each entry with `yarn run` after parity — do not list `check:graph` there (recursion).
+
 `vitestAliasOnly` lists scoped names that Vitest aliases but are not npm package names (for example a barrel like `@my-org/kpi`); those may use `packageRoots` without a `node_modules` entry.
 
 ## Fix failures
