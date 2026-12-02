@@ -24,12 +24,14 @@ jobs:
       YARN_ENABLE_HARDENED_MODE: "false"
     steps:
       # Portal resolution expects ../vite-resolver next to this checkout.
+      # Pin the branch that exports preferBrowserRootOnly (0.1.10) until that lands on main.
       - uses: actions/checkout@v4
         with:
           path: foothold
       - uses: actions/checkout@v4
         with:
           repository: westlane/vite-resolver
+          ref: fix/nested-export-clsx
           path: vite-resolver
       - run: corepack enable
       # Portal package exports point at dist/; build the sibling before foothold install/build.
