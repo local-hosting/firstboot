@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 # Push scopes-only PRs. Run from a machine with gh auth and clean intent.
-# Usage: ./tooling/scripts/push-consumer-scopes-vocabulary-prs.sh repo1 repo2 ...
+# Usage: FOOTHOLD_CANON_SCOPES=/path/to/scopes.json ./tooling/scripts/push-consumer-scopes-vocabulary-prs.sh repo1 repo2 ...
 set -euo pipefail
 
 ROOT="${FOOTHOLD_DESK_ROOT:-$HOME/Documents/GitHub}"
-CANON="$ROOT/my-org/my-org-locker/.github/foothold/consumer-scopes.json"
+CANON="${FOOTHOLD_CANON_SCOPES:-}"
 MIG="$(cd "$(dirname "$0")/../.." && pwd)/tooling/scripts/migrate-consumer-scopes-vocabulary.mjs"
 BR=chore/consumer-scopes-vocabulary
 MSG='chore(foothold): adopt checkouts and deskRoot scopes vocabulary'
 
 apply_scopes() {
   local dir="$1"
-  local name
-  name=$(basename "$dir")
   cd "$dir"
-  if [ -f .github/foothold/consumer-scopes.json ] && [[ "$name" == my-org-* ]]; then
+  if [ -f .github/foothold/consumer-scopes.json ] && [ -n "$CANON" ] && [ -f "$CANON" ]; then
     cp "$CANON" .github/foothold/consumer-scopes.json
   elif [ -f consumer-scopes.json ]; then
     node "$MIG" consumer-scopes.json
@@ -54,7 +52,7 @@ push_one() {
   gh pr view "$BR" --json url -q .url 2>/dev/null || \
     gh pr create --base "$base" --head "$BR" \
       --title "chore: consumer-scopes checkouts and deskRoot" \
-      --body 'Scopes vocabulary only; requires foothold 0.0.12 (legacy alias still works).'
+      --body 'Scopes vocabulary only; requires foothold with checkouts/deskRoot loaders.'
   echo "pushed $name"
 }
 
@@ -62,5 +60,6 @@ if [ "$#" -gt 0 ]; then
   for p in "$@"; do push_one "$p"; done
 else
   echo "Pass repo directories. Example:"
-  echo "  $0 $ROOT/my-org/my-org-locker $ROOT/my-org/my-org-canvas"
+  echo "  FOOTHOLD_CANON_SCOPES=/path/to/consumer-scopes.json $0 \$ROOT/my-org/app \$ROOT/my-org/api"
+  echo "desk root hint: FOOTHOLD_DESK_ROOT=$ROOT"
 fi
