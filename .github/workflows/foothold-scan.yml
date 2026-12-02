@@ -31,8 +31,10 @@ jobs:
         with:
           repository: westlane/vite-resolver
           path: vite-resolver
-      - working-directory: foothold
-        run: corepack enable
+      - run: corepack enable
+      # Portal package exports point at dist/; build the sibling before foothold install/build.
+      - working-directory: vite-resolver
+        run: yarn install --immutable && yarn build
       - working-directory: foothold
         run: yarn install --immutable
       - working-directory: foothold
