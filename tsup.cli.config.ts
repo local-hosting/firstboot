@@ -1,6 +1,6 @@
 import { defineConfig } from 'tsup'
 
-/** CLI + library dogfood as committed dist/ — bundle vite-resolver (not on public npm). */
+/** CLI + library dogfood as committed dist/. */
 export default defineConfig({
   entry: {
     cli: 'src/cli.ts',
@@ -10,5 +10,4 @@ export default defineConfig({
   dts: true,
   clean: true,
   external: ['vite'],
-  noExternal: ['@westlane/vite-resolver'],
 })

@@ -1,6 +1,6 @@
 import { defineConfig } from 'tsup'
 
-/** Consumer Vite plugin entry keeps vite-resolver as a peer/external. */
+/** Consumer Vite plugin entry — peer `vite` only. */
 export default defineConfig({
   entry: {
     'vite/index': 'src/vite/index.ts',
@@ -8,5 +8,5 @@ export default defineConfig({
   format: ['esm'],
   dts: true,
   clean: false,
-  external: ['vite', '@westlane/vite-resolver'],
+  external: ['vite'],
 })

@@ -4,7 +4,10 @@ export const ALLOWED_SCOPE_SLUGS = new Set([
   'my-org',
   'other',
   'platform',
-  /** Published peer (`@westlane/vite-resolver`) — not a fixture scope. */
+  /** Tooling scopes referenced by the inlined Vite resolver. */
+  'vitest',
+  'vue',
+  /** This package's org scope — not a fixture product brand. */
   'westlane',
 ])
 
