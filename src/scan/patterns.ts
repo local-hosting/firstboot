@@ -100,15 +100,17 @@ export const LINE_RULES: LineRule[] = [
   },
 ]
 
-/** Package registry auth belongs in desk/gh auth — CI uses foothold install + github.token. */
+/** Package registry auth: foothold install (PACKAGES_TOKEN env or github.token); desk/gh auth locally. */
 export const WORKFLOW_PACKAGE_TOKEN_RULES: WorkflowLineRule[] = [
   {
     id: 'workflow-package-token-secret',
     message:
-      'Do not wire GitHub Packages auth from repo secrets — use westlane/foothold install (github.token) or desk auth locally',
+      'Do not wire ad-hoc GitHub Packages secrets — use foothold install with job env PACKAGES_TOKEN or github.token',
     test(line) {
       if (isSecretDetectorContext(line)) return false
+      // Allowed: foothold install input, or job env the action reads automatically.
       if (/^\s*token:\s*\$\{\{\s*secrets\.PACKAGES_TOKEN\s*\}\}\s*$/.test(line)) return false
+      if (/^\s*PACKAGES_TOKEN:\s*\$\{\{\s*secrets\.PACKAGES_TOKEN\s*\}\}\s*$/.test(line)) return false
       if (/secrets\.(TF_PACKAGES|GH_PAT|NPM_TOKEN)/i.test(line)) return true
       if (/TF_PACKAGES_TOKEN/i.test(line)) return true
       if (/NODE_AUTH_TOKEN:\s*\$\{\{\s*secrets\./i.test(line)) return true

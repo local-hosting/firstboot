@@ -107,7 +107,7 @@ import {
   syncDesk,
   userConsumerScopesCandidates,
   writeConsumerRegistryFiles
-} from "./chunk-N3YVYO4X.js";
+} from "./chunk-ZEMXSDQL.js";
 export {
   DEFAULT_GRAPH_SCRIPTS,
   POLICY_BLOCKS,
