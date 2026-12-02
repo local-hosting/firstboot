@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { resolvePackageExport } from '@westlane/vite-resolver'
+import { resolvePackageExport } from '../vite/resolver/index.js'
 
 export type BrowserGraphViolation = {
   file: string

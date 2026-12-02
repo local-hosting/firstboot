@@ -23,7 +23,7 @@ ensure_action_runtime_deps() {
     return 0
   fi
   # Install yaml in an empty prefix so npm does not read foothold peerDeps
-  # yaml only — vite-resolver is bundled into dist/cli.js + dist/index.js.
+  # yaml only — foothold dist is self-contained.
   local ver tmp
   ver="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).dependencies.yaml" "${root}/package.json")"
   tmp="$(mktemp -d)"

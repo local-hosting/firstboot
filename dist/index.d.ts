@@ -1,4 +1,3 @@
-import { ResolvePackageExportOptions } from '@westlane/vite-resolver';
 import { SpawnSyncReturns } from 'node:child_process';
 
 type ConsumerScopesManifest = {
@@ -125,6 +124,17 @@ declare function readGitHubPackagesToken(env?: NodeJS.ProcessEnv): string | null
 declare function resolveAdoptConfigEnv(env?: NodeJS.ProcessEnv): string | undefined;
 declare function resolveScanConfigEnv(env?: NodeJS.ProcessEnv): string | undefined;
 declare function resolveDepsPolicyEnv(env?: NodeJS.ProcessEnv): string | undefined;
+
+type ResolvePackageExportOptions = {
+    preferBrowser?: boolean;
+    /** When set with `preferBrowser`, only the package root (exact name) uses the browser condition. */
+    preferBrowserRootOnly?: boolean;
+    preferDevelopment?: boolean;
+    /** @deprecated Default resolution already prefers `source` when present. */
+    preferSource?: boolean;
+    /** Prefer `import` / `default` over `source` (e.g. when validating published dist). */
+    preferBuilt?: boolean;
+};
 
 /** Desk / repo policy for import-graph guardrails (complements semver `deps sync`). */
 

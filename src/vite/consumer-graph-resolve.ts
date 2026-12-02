@@ -1,4 +1,4 @@
-import type { CreateConsumerPortalResolveOptions } from '@westlane/vite-resolver'
+import type { CreateConsumerPortalResolveOptions } from './resolver/index.js'
 import {
   loadConsumerGraphManifest,
   resolveConsumerGraphPath,

@@ -49,7 +49,7 @@ Keep semver in `package.json`, then `foothold install`. Optional desk clone map:
 | `foothold config audit` | Flag redundant per-repo `consumer-scopes.json` / `consumerInstall` |
 | `foothold adopt --config …` | Wire foothold into many repos |
 
-Optional: `foothold/vite` (peer `@westlane/vite-resolver`).
+Optional: `foothold/vite` (portal `package.json` exports resolve for Vite / Vitest).
 
 ## CI
 
