@@ -108,6 +108,7 @@ export const WORKFLOW_PACKAGE_TOKEN_RULES: WorkflowLineRule[] = [
       'Do not wire GitHub Packages auth from repo secrets — use westlane/foothold install (github.token) or desk auth locally',
     test(line) {
       if (isSecretDetectorContext(line)) return false
+      if (/^\s*token:\s*\$\{\{\s*secrets\.PACKAGES_TOKEN\s*\}\}\s*$/.test(line)) return false
       if (/secrets\.(TF_PACKAGES|GH_PAT|NPM_TOKEN)/i.test(line)) return true
       if (/TF_PACKAGES_TOKEN/i.test(line)) return true
       if (/NODE_AUTH_TOKEN:\s*\$\{\{\s*secrets\./i.test(line)) return true

@@ -31,6 +31,14 @@ describe('scanTextContent', () => {
     ).toEqual([])
   })
 
+  it('allows the shared PACKAGES_TOKEN secret on the install token input', () => {
+    expect(
+      scanTextContent('/repo', '.github/workflows/ci.yml', '          token: ${{ secrets.PACKAGES_TOKEN }}'),
+    ).toEqual([])
+    const other = scanTextContent('/repo', '.github/workflows/ci.yml', 'token: ${{ secrets.MY_PAT }}')
+    expect(other.some((f) => f.rule === 'workflow-package-token-secret')).toBe(true)
+  })
+
   it('flags literal github npm auth and PAT patterns', () => {
     const findings = scanTextContent(
       '/repo',
