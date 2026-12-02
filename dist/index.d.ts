@@ -4,6 +4,12 @@ type ConsumerScopesManifest = {
     registryOnlyEnv?: string[];
     /** Optional npm packages to HTTP-probe after auth (repo manifest only). */
     probePackages?: string[];
+    /**
+     * Symlink `node_modules/<package.json.name>` → repo root so Node/Vitest can resolve
+     * the consumer’s own `exports` (Yarn does not self-link the workspace root).
+     * Runs even when `registryOnlyEnv` skips sibling portals.
+     */
+    linkSelfPackage?: boolean;
     /** Optional extra symlinks (e.g. dedupe a transitive under node_modules/). */
     dedupePackages?: {
         fromDependency: string;
@@ -18,7 +24,7 @@ type ScopeConfig = {
     siblingInstall?: boolean;
     /**
      * Local checkout roots: one directory on disk that hosts one or more npm packages
-     * (workspace `packages/*` layout — e.g. platform-monorepo).
+     * (workspace `packages/*` layout — e.g. a platform monorepo).
      */
     checkouts?: CheckoutRootConfig[];
     /**

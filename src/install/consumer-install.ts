@@ -2,6 +2,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   readlinkSync,
   realpathSync,
   rmSync,
@@ -70,10 +71,6 @@ export function runConsumerInstall(options: ConsumerInstallOptions = {}): void {
     return
   }
 
-  if (isRegistryOnly(manifest, env)) {
-    return
-  }
-
   if (!existsSync(join(repoRoot, 'node_modules'))) {
     return
   }
@@ -83,6 +80,13 @@ export function runConsumerInstall(options: ConsumerInstallOptions = {}): void {
     : (msg: string) => {
         console.log(msg)
       }
+
+  // Self-link is local (same repo), not a sibling portal — keep it under registry-only CI too.
+  linkSelfPackageIfEnabled(repoRoot, manifest, log)
+
+  if (isRegistryOnly(manifest, env)) {
+    return
+  }
 
   const deps = listDeclaredScopedDeps(repoRoot)
   for (const packageName of deps) {
@@ -97,6 +101,28 @@ export function runConsumerInstall(options: ConsumerInstallOptions = {}): void {
   }
 
   linkOptionalDedupePackages(repoRoot, manifest, env, log)
+}
+
+function linkSelfPackageIfEnabled(
+  repoRoot: string,
+  manifest: ConsumerScopesManifest,
+  log: (msg: string) => void,
+): void {
+  if (!manifest.linkSelfPackage) return
+  const pkgPath = join(repoRoot, 'package.json')
+  if (!existsSync(pkgPath)) return
+  let name: string | undefined
+  try {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { name?: string }
+    name = typeof pkg.name === 'string' ? pkg.name : undefined
+  } catch {
+    return
+  }
+  if (!name || !name.startsWith('@') || !name.includes('/')) return
+  const [scope, short] = name.split('/')
+  if (!scope || !short) return
+  const dest = join(repoRoot, 'node_modules', scope, short)
+  linkPackageDir(dest, repoRoot, log)
 }
 
 function linkOptionalDedupePackages(

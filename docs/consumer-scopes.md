@@ -31,6 +31,12 @@ Use for multi-repo desks: validates the desk folder via `marker` (e.g. `app/pack
 
 See `resolveConsumerScopesPath`: explicit env → `package.json` `consumerInstall.manifest` → desk `.github/foothold/` walk-up → `~/.config/foothold/consumer-scopes.<parent-folder>.json` → user generic file → repo `consumer-scopes.json`.
 
+## Self-package link (`linkSelfPackage`)
+
+Yarn does not put the **workspace root** under its own `node_modules/<name>`. Repos that import their published name (e.g. `@my-org/app/tenant`) need that link for Node / Vitest (`--import tsx`) to read `package.json` `exports`.
+
+Set `"linkSelfPackage": true` on the manifest. `foothold consumer-install` symlinks `node_modules/<package.json.name>` → the consumer root. This runs **even when** `registryOnlyEnv` skips sibling portals (CI still needs the self-link).
+
 ## CI
 
 Runners have no user config. Use a committed desk file, set `FOOTHOLD_SCOPES_PATH`, or rely on the bundled fallback in `westlane/foothold/.github/actions/install`.

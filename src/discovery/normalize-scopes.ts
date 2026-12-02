@@ -51,6 +51,7 @@ export function normalizeConsumerScopesManifest(
   return {
     registryOnlyEnv: raw.registryOnlyEnv,
     probePackages: raw.probePackages,
+    linkSelfPackage: raw.linkSelfPackage,
     dedupePackages: raw.dedupePackages,
     scopes,
     _doc: raw._doc,
