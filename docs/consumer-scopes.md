@@ -8,7 +8,7 @@ Foothold reads a scopes manifest for registry auth, local portal linking, and `f
 |-----|----------|
 | `registry` | GitHub Packages (or npm) URL for the npm scope |
 | `checkouts[]` | One git checkout whose packages live under `packages/*` (workspace monorepo) |
-| `deskRoot` | Many sibling git repos in one org folder (Product-style desk) |
+| `deskRoot` | Many sibling git repos in one org folder (multi-repo desk) |
 | `packages` | Per-package path overrides |
 | `siblingInstall: false` | Never portal; registry only |
 
@@ -25,7 +25,7 @@ Set `layout: "packages-monorepo"` in new manifests for clarity.
 
 ## Desk root (`deskRoot`)
 
-Use for multi-repo desks: validates the desk folder via `marker` (e.g. `my-org-canvas/package.json`). Sibling `@scope/pkg` installs resolve via **org-folder layout**, not `packages/*` discovery.
+Use for multi-repo desks: validates the desk folder via `marker` (e.g. `app/package.json`). Sibling `@scope/pkg` installs resolve via **org-folder layout**, not `packages/*` discovery. See `defaults/consumer-scopes.desk.example.json`.
 
 ## Resolution order (path to the file)
 

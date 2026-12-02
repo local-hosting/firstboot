@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 /**
  * Push scopes-only branch when consumer-scopes.json is new on disk.
- * Usage: node batch-push-scopes.mjs /path/to/repo ...
+ * Usage: FOOTHOLD_DESK_ROOT=/path/to/desk node batch-push-scopes.mjs /path/to/repo ...
+ *
+ * Optional: FOOTHOLD_CANON_SCOPES, FOOTHOLD_WORKER_SCOPES — absolute paths to template
+ * consumer-scopes JSON files (desk and worker layouts). Real product paths stay in env,
+ * not in this script.
  */
 import { execSync } from 'node:child_process'
 import { copyFileSync, existsSync } from 'node:fs'
@@ -9,15 +13,11 @@ import { join, basename } from 'node:path'
 
 const BR = 'chore/consumer-scopes-vocabulary'
 const MSG = 'chore(foothold): adopt checkouts and deskRoot scopes vocabulary'
-const BODY = 'Depends on https://github.com/westlane/foothold/pull/13 (foothold 0.0.12).'
-const WORKER_TEMPLATE =
-  process.env.FOOTHOLD_DESK_ROOT ??
-  join(process.env.HOME ?? '', 'Documents/GitHub/my-org/my-org-worker/consumer-scopes.json')
+const BODY = 'Adopt foothold checkouts/deskRoot consumer-scopes vocabulary.'
+const deskRoot = process.env.FOOTHOLD_DESK_ROOT ?? ''
+const CANON = process.env.FOOTHOLD_CANON_SCOPES ?? ''
+const WORKER_TEMPLATE = process.env.FOOTHOLD_WORKER_SCOPES ?? ''
 const MIG = new URL('./migrate-consumer-scopes-vocabulary.mjs', import.meta.url).pathname
-const CANON =
-  (process.env.FOOTHOLD_DESK_ROOT ??
-    join(process.env.HOME ?? '', 'Documents/GitHub/my-org')) +
-  '/my-org-locker/.github/foothold/consumer-scopes.json'
 
 function sh(cmd, cwd) {
   return execSync(cmd, { cwd, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] }).trim()
@@ -49,15 +49,15 @@ function pushRepo(dir) {
   const base = defaultBranch(dir)
   sh(`git switch -C ${BR} origin/${base}`, dir)
 
-  if (existsSync(desk) && name.startsWith('my-org-')) {
+  if (existsSync(desk) && CANON && existsSync(CANON)) {
     copyFileSync(CANON, desk)
   } else if (existsSync(root)) {
     sh(`node "${MIG}" consumer-scopes.json`, dir)
-  } else if (existsSync(WORKER_TEMPLATE)) {
+  } else if (WORKER_TEMPLATE && existsSync(WORKER_TEMPLATE)) {
     copyFileSync(WORKER_TEMPLATE, root)
     sh(`node "${MIG}" consumer-scopes.json`, dir)
   } else {
-    console.log(`skip ${name} (no scopes file)`)
+    console.log(`skip ${name} (no scopes file; set FOOTHOLD_CANON_SCOPES / FOOTHOLD_WORKER_SCOPES)`)
     return
   }
 
@@ -79,17 +79,21 @@ function pushRepo(dir) {
     url = sh(`gh pr view ${BR} --json url -q .url`, dir)
   } catch {
     url = sh(
-      `gh pr create --base ${base} --head ${BR} --title "chore: consumer-scopes checkouts and deskRoot" --body ${JSON.stringify(BODY)}`,
+      `gh pr create --base ${base} --head ${BR} --title ${JSON.stringify(MSG)} --body ${JSON.stringify(BODY)}`,
       dir,
-    ).split('\n').pop()
+    )
   }
-  console.log(`pushed ${name}: ${url}`)
+  console.log(`${name}: ${url}`)
 }
 
-for (const dir of process.argv.slice(2)) {
-  try {
-    pushRepo(dir)
-  } catch (e) {
-    console.error(`fail ${basename(dir)}:`, e.message)
-  }
+const repos = process.argv.slice(2)
+if (repos.length === 0) {
+  console.error(
+    'usage: FOOTHOLD_DESK_ROOT=… FOOTHOLD_CANON_SCOPES=… FOOTHOLD_WORKER_SCOPES=… batch-push-scopes.mjs <repo>…',
+  )
+  process.exit(1)
 }
+if (deskRoot) {
+  console.log(`desk: ${deskRoot}`)
+}
+for (const dir of repos) pushRepo(dir)

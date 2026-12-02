@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * One-shot: monorepos → checkouts, my-org desk fake monorepo → deskRoot.
+ * One-shot: monorepos → checkouts; legacy desk fake-monorepo → deskRoot.
  * Usage: node tooling/scripts/migrate-consumer-scopes-vocabulary.mjs <file.json> [...]
  */
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -17,13 +17,9 @@ function migrateCheckout(entry) {
   return out
 }
 
-function isProductDeskRoot(entry) {
-  const marker = entry.marker ?? ''
-  return (
-    entry.discoverPackages === true &&
-    !entry.packages &&
-    (marker.includes('my-org-canvas') || entry.id === 'my-org')
-  )
+/** Legacy: desk folder listed under monorepos with discoverPackages and no package map. */
+function isLegacyDeskRoot(entry) {
+  return entry.discoverPackages === true && !entry.packages
 }
 
 function migrateScope(scope) {
@@ -32,7 +28,7 @@ function migrateScope(scope) {
   const checkouts = [...(cfg.checkouts ?? [])]
 
   for (const entry of legacy) {
-    if (isProductDeskRoot(entry)) {
+    if (isLegacyDeskRoot(entry)) {
       cfg.deskRoot = {
         id: entry.id,
         rootEnv: entry.rootEnv,
@@ -57,9 +53,9 @@ function migrateFile(path) {
     scopes[key] = migrateScope(scope)
   }
   const out = { ...raw, scopes }
-  if (!out._doc && path.includes('my-org')) {
+  if (!out._doc) {
     out._doc =
-      'Prefer ~/.config/foothold/consumer-scopes.my-org.json for machine-specific paths.'
+      'Prefer ~/.config/foothold/consumer-scopes.<parent-folder>.json for machine-specific paths.'
   }
   writeFileSync(path, `${JSON.stringify(out, null, 2)}\n`)
   console.log(`migrated ${path}`)

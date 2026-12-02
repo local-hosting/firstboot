@@ -14,7 +14,7 @@ export type ScopeConfig = {
   siblingInstall?: boolean
   /**
    * Local checkout roots: one directory on disk that hosts one or more npm packages
-   * (workspace `packages/*` layout — e.g. platform-monorepo).
+   * (workspace `packages/*` layout — e.g. a platform monorepo).
    */
   checkouts?: CheckoutRootConfig[]
   /**
