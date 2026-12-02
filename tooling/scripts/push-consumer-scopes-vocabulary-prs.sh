@@ -46,7 +46,8 @@ push_one() {
   base=$(default_branch)
   git switch -C "$BR" "origin/$base"
   apply_scopes "$dir"
-  git add -f consumer-scopes.json .github/foothold/consumer-scopes.json 2>/dev/null || true
+  [ -f consumer-scopes.json ] && git add -f consumer-scopes.json
+  [ -f .github/foothold/consumer-scopes.json ] && git add -f .github/foothold/consumer-scopes.json
   git diff --cached --quiet && { echo "skip $name (no diff)"; return; }
   git commit -m "$MSG"
   git push -u origin "$BR"
