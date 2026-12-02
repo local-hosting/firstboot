@@ -23,7 +23,17 @@ jobs:
       NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       YARN_ENABLE_HARDENED_MODE: "false"
     steps:
+      # Portal resolution expects ../vite-resolver next to this checkout.
       - uses: actions/checkout@v4
-      - run: corepack enable
-      - run: yarn install --immutable
-      - run: yarn check:dist
+        with:
+          path: foothold
+      - uses: actions/checkout@v4
+        with:
+          repository: westlane/vite-resolver
+          path: vite-resolver
+      - working-directory: foothold
+        run: corepack enable
+      - working-directory: foothold
+        run: yarn install --immutable
+      - working-directory: foothold
+        run: yarn check:dist

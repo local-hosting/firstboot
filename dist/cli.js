@@ -5,6 +5,9 @@ import {
   FOOTHOLD_DEPENDENCY_DEFAULT,
   adoptFromResolvedConfig,
   applyEnsureToProcess,
+  bundledExampleBrandScanPath,
+  bundledExampleDependencyPolicyPath,
+  bundledExampleManifestPath,
   copyBootstrapScripts,
   createEphemeralRegistryAuth,
   ensureFootholdYarnPath,
@@ -18,6 +21,7 @@ import {
   formatScanReport,
   loadBrandScanForRepo,
   loadDependencyPolicyForRepo,
+  packageRootDir,
   probeGitHubPackages,
   readGitHubPackagesToken,
   resolveAdoptConfig,
@@ -26,6 +30,7 @@ import {
   resolveBrandScanEnv,
   resolveDepsPolicyEnv,
   resolveDeskRepoRoots,
+  resolveOrgScanConfigPath,
   resolveScanConfigEnv,
   runConfigAudit,
   runConsumerInstall,
@@ -39,14 +44,7 @@ import {
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-Y54FGS5A.js";
-import {
-  bundledExampleBrandScanPath,
-  bundledExampleDependencyPolicyPath,
-  bundledExampleManifestPath,
-  packageRootDir,
-  resolveOrgScanConfigPath
-} from "./chunk-AS75UQMR.js";
+} from "./chunk-RCN4NWHG.js";
 
 // src/cli.ts
 import { copyFileSync, mkdirSync } from "fs";
