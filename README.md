@@ -81,7 +81,7 @@ Keep normal semver ranges in `package.json`, then use `foothold install`. Option
 | `foothold config audit` | Flag redundant per-repo scope configs |
 | `foothold adopt --config …` | Wire foothold into many repos at once |
 
-Scope manifest keys (`checkouts`, `deskRoot`, legacy `monorepos` alias): [docs/consumer-scopes.md](docs/consumer-scopes.md).
+Scope manifest keys (`checkouts`, `deskRoot`): [docs/consumer-scopes.md](docs/consumer-scopes.md).
 
 Vite apps: import resolve helpers from **`foothold/vite`**.
 

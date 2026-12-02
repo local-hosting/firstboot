@@ -1,5 +1,5 @@
 export type OrgScanConfig = {
-  /** Default 2 — nested monorepos under each root. */
+  /** Default 2 — nested package trees under each root. */
   depth?: number
   roots: string[]
 }

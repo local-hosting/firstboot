@@ -31,7 +31,7 @@ describe('resolveSiblingInstallPath', () => {
       JSON.stringify({
         scopes: {
           '@my-org': {
-            monorepos: [
+            checkouts: [
               {
                 id: 'platform-monorepo',
                 rootEnv: 'PLATFORM_MONOREPO_ROOT',

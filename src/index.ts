@@ -2,7 +2,6 @@ export type {
   CheckoutRootConfig,
   ConsumerScopesManifest,
   DeskRootConfig,
-  MonorepoConfig,
   PackageOverrideConfig,
   ScopeConfig,
 } from './types/consumer-scopes.js'

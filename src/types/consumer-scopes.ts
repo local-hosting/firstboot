@@ -28,8 +28,6 @@ export type ScopeConfig = {
    * `packages/*`; sibling packages resolve via org-folder layout after package overrides.
    */
   deskRoot?: DeskRootConfig
-  /** @deprecated Alias for `checkouts` — still accepted when loading JSON. */
-  monorepos?: CheckoutRootConfig[]
   packages?: Record<string, PackageOverrideConfig>
 }
 
@@ -39,11 +37,6 @@ export type CheckoutRootConfig = {
   rootEnv?: string
   defaultRoot: string
   marker?: string
-  /**
-   * Scan `{root}/packages/*` for publishable package.json names (workspace monorepo).
-   * @deprecated Prefer `discoverUnderPackages` in new manifests.
-   */
-  discoverPackages?: boolean
   /** When true, map packages under `{root}/packages/*`. */
   discoverUnderPackages?: boolean
   packages?: Record<string, string>
@@ -70,6 +63,3 @@ export type PackageOverrideConfig = {
   requireBuilt?: string
   skipEnv?: string
 }
-
-/** @deprecated Use `CheckoutRootConfig`. */
-export type MonorepoConfig = CheckoutRootConfig

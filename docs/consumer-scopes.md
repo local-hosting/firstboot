@@ -12,14 +12,14 @@ Foothold reads a scopes manifest for registry auth, local portal linking, and `f
 | `packages` | Per-package path overrides |
 | `siblingInstall: false` | Never portal; registry only |
 
-Legacy: `monorepos` is an **alias** for `checkouts` (deprecated name, same shape). Loaders normalize to `checkouts`.
+Retired keys (`monorepos`, `discoverPackages`) are **rejected** — rename to `checkouts` / `discoverUnderPackages`.
 
 ## Checkout root (`checkouts[]`)
 
 - `defaultRoot` / `rootEnv` — tree on disk relative to the consumer repo
 - `marker` — file that must exist to treat the root as present
 - `packages` — map npm short name → path under root
-- `discoverUnderPackages` (or legacy `discoverPackages`) — scan `{root}/packages/*`
+- `discoverUnderPackages` — scan `{root}/packages/*`
 
 Set `layout: "packages-monorepo"` in new manifests for clarity.
 
