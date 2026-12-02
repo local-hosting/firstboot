@@ -1,10 +1,33 @@
 # foothold
 
-npm: **`foothold`** · repo: [westlane/foothold](https://github.com/westlane/foothold)
+npm: **`foothold`** · [westlane/foothold](https://github.com/westlane/foothold)
 
-GitHub Packages auth, install, and token scanning for scoped packages. Uses a local checkout when one is present; otherwise the registry.
+Helps you get a **foothold** on your next project: private package auth, installs that can use a local clone of a dependency, and Vite resolve that understands `package.json` `exports`—without reinventing that glue in every app.
 
-Org policy lives in your desk folder, not in this package.
+## What this is
+
+A small CLI for working across related git repos on one machine. If you have `web-app` and `design-system` checked out side by side, foothold can install so the app uses the local design-system (when it’s there) instead of only the published package. Org-specific config (scopes, scan rules, which repos you keep around) lives in **`~/.config/foothold/`**, not in this package.
+
+## Why it exists
+
+Without it, every product repo tends to reinvent:
+
+- GitHub Packages login and `.npmrc` / `.yarnrc.yml`
+- “use my sibling folder instead of the registry”
+- one-off Vite aliases when Yarn `portal:` and `exports` disagree
+- copy-pasted install/scan scripts in CI
+
+Foothold is that shared tool once, so product repos stay thin.
+
+## What it does
+
+1. **Auth** — find a GitHub Packages token and write the `.npmrc` / `.yarnrc.yml` your scopes need.
+2. **Install** — run Yarn; if a dependency is checked out next to you, use that folder; otherwise use the registry.
+3. **Postinstall links** — when you clone a sibling later, hook it up without a full re-solve ritual.
+4. **Doctor** — check that your local layout of related repos still makes sense on this machine.
+5. **Scan** — catch leaked tokens (and optional brand needles from your config).
+6. **Deps / graph** — keep dependency policy and browser/`exports` resolve policy consistent across those repos.
+7. **`foothold/vite`** — Vite/Vitest plugins that resolve sibling packages through real `package.json` `exports` (so you do not hand-roll resolve aliases).
 
 ## Quick start
 
@@ -15,9 +38,7 @@ npx foothold write
 foothold install
 ```
 
-Product repos get **`scripts/foothold/run.mjs`** from `foothold init` (bootstrap). Use **`yarn install:deps`** before the first successful install — it resolves the CLI from `node_modules`, `../../westlane/foothold`, or `npx foothold@…` without a chicken-and-egg.
-
-In each product repo:
+In a product repo, typical scripts look like:
 
 ```json
 {
@@ -26,30 +47,32 @@ In each product repo:
     "postinstall": "node scripts/foothold/run.mjs consumer-install"
   },
   "devDependencies": {
-    "foothold": ">=0.0.8"
+    "foothold": ">=0.0.10"
   }
 }
 ```
 
-Keep semver in `package.json`, then `foothold install`. Optional desk clone map: `foothold desk sync --file desk.repos.yaml`.
+`foothold init` drops `scripts/foothold/run.mjs` so the first install can find the CLI from `node_modules`, a local foothold clone beside your apps, or `npx`—without needing foothold already installed.
+
+Keep normal semver ranges in `package.json`, then use `foothold install`. Optional: `foothold desk sync --file desk.repos.yaml` to clone or update a list of related repos on this machine.
 
 ## Commands
 
-| Command | What it does |
-|---------|----------------|
+| Command | Purpose |
+|---------|---------|
 | `foothold ensure` | Resolve a GitHub Packages token |
-| `foothold write` | Write `.npmrc` / `.yarnrc.yml` from scopes |
-| `foothold install` | Yarn install; local checkout when present |
+| `foothold write` | Write `.npmrc` / `.yarnrc.yml` from your scopes config |
+| `foothold install` | Yarn install; use a local checkout when present |
 | `foothold consumer-install` | Postinstall links when a checkout is present |
-| `foothold doctor` | Check desk layout |
-| `foothold scan` | Find leaked tokens in git; optional brand needles from `~/.config/foothold/brand-scan.json` |
-| `foothold deps sync` | Align deps from desk `dependency-policy.json` (walk-up; no per-repo policy) |
-| `foothold graph check` | Browser graph (`preferBrowser` + scoped `exports`) + `check:deps` / knip (`consumer-graph.json`) |
-| `foothold graph sync` | Same as graph check across desk repos (`org-scan.json`) |
-| `foothold config audit` | Flag redundant per-repo `consumer-scopes.json` / `consumerInstall` |
-| `foothold adopt --config …` | Wire foothold into many repos |
+| `foothold doctor` | Check local related-repo layout |
+| `foothold scan` | Find leaked tokens in git |
+| `foothold deps sync` | Align deps from `dependency-policy.json` in your config |
+| `foothold graph check` | Browser/`exports` graph + knip checks from `consumer-graph.json` |
+| `foothold graph sync` | Same graph checks across related repos |
+| `foothold config audit` | Flag redundant per-repo scope configs |
+| `foothold adopt --config …` | Wire foothold into many repos at once |
 
-Optional: `foothold/vite` (portal `package.json` exports resolve for Vite / Vitest).
+Vite apps: import resolve helpers from **`foothold/vite`**.
 
 ## CI
 
@@ -60,4 +83,4 @@ Pin the composite actions by **full git SHA** (not a floating npm version):
 - uses: westlane/foothold/.github/actions/scan@<full-sha>
 ```
 
-Those actions run the **committed `dist/cli.js` from the same SHA**, so install/scan behavior stays in lockstep with the pin. After changing the CLI, run `yarn build` and commit `dist/`.
+Those actions run the **committed `dist/cli.js` from that SHA**, so install/scan stay in lockstep with the pin. After changing the CLI, run `yarn build` and commit `dist/`.
