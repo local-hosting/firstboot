@@ -23,21 +23,35 @@ apply_scopes() {
   fi
 }
 
+default_branch() {
+  local ref
+  ref=$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || true)
+  if [ -n "$ref" ]; then
+    basename "$ref"
+    return
+  fi
+  if git show-ref --quiet refs/remotes/origin/main; then echo main; return; fi
+  if git show-ref --quiet refs/remotes/origin/master; then echo master; return; fi
+  echo main
+}
+
 push_one() {
   local dir="$1"
   local name
   name=$(basename "$dir")
   [ -d "$dir/.git" ] || { echo "skip $name"; return; }
   cd "$dir"
-  git fetch origin main
-  git switch -c "$BR" origin/main 2>/dev/null || git switch "$BR"
+  git fetch origin
+  local base
+  base=$(default_branch)
+  git switch -c "$BR" "origin/$base" 2>/dev/null || git switch "$BR"
   apply_scopes "$dir"
   git add consumer-scopes.json .github/foothold/consumer-scopes.json 2>/dev/null || true
   git diff --cached --quiet && { echo "skip $name (no diff)"; return; }
   git commit -m "$MSG"
   git push -u origin "$BR"
   gh pr view "$BR" --json url -q .url 2>/dev/null || \
-    gh pr create --base main --head "$BR" \
+    gh pr create --base "$base" --head "$BR" \
       --title "chore: consumer-scopes checkouts and deskRoot" \
       --body 'Scopes vocabulary only; requires foothold 0.0.12 (legacy alias still works).'
   echo "pushed $name"
