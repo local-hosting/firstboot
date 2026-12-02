@@ -15,6 +15,8 @@
     "redundantTsconfigPaths": "warn"
   },
   "knipConfig": "config/knip.json",
-  "scripts": ["check:deps"],
+  "dependencyCruiserConfig": "config/dependency-cruiser.mjs",
+  "dependencyCruiserPaths": ["packages/core", "packages/sdk"],
+  "scripts": ["deps:layers", "check:browser-graph"],
   "knip": "if-present"
 }

@@ -195,18 +195,11 @@ export function runGraphCheck(
   for (const configRel of cfg.dependencyCruiserConfig) {
     const configAbs = join(root, configRel)
     if (!existsSync(configAbs)) continue
-    const hasScript = existsSync(join(root, 'package.json'))
-    const pkg = hasScript
-      ? (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
-          scripts?: Record<string, string>
-        })
-      : { scripts: {} }
-    if (pkg.scripts?.['check:deps']) {
-      continue
-    }
+    const cruisePaths =
+      cfg.dependencyCruiserPaths.length > 0 ? cfg.dependencyCruiserPaths : ['.']
     const result = run(
       'yarn',
-      ['exec', 'dependency-cruiser', '--config', configRel, '.'],
+      ['exec', 'dependency-cruiser', '--config', configRel, ...cruisePaths],
       { cwd: root, env },
     )
     const ok = result.status === 0

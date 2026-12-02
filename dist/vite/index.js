@@ -856,8 +856,16 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
     typeof repoGraph?.dependencyCruiserConfig === "string" ? [repoGraph.dependencyCruiserConfig] : repoGraph?.dependencyCruiserConfig,
     ...DEFAULT_DEPCRUISE_CONFIGS.map((c) => existsSync7(join7(root, c)) ? [c] : void 0)
   );
+  const dependencyCruiserConfig = depCruise.filter((c) => existsSync7(join7(root, c)));
+  const depCruisePathsMerged = mergeStringLists(
+    deskGraph?.dependencyCruiserPaths,
+    repoGraph?.dependencyCruiserPaths
+  );
+  const dependencyCruiserPaths = depCruisePathsMerged.length > 0 ? depCruisePathsMerged : dependencyCruiserConfig.length > 0 ? ["."] : [];
   const hasCheckGraphScript = Boolean(pkgScripts["check:graph"]?.includes("foothold graph"));
-  const optedIn = browserEntries.length > 0 || repoGraphPath != null || hasCheckGraphScript || scriptNames.some((name) => pkgScripts[name] != null) || depCruise.length > 0;
+  const optedIn = browserEntries.length > 0 || repoGraphPath != null || hasCheckGraphScript || scriptNames.some((name) => pkgScripts[name] != null) || dependencyCruiserConfig.length > 0;
+  const runnableScripts = scriptNames.filter((name) => pkgScripts[name] != null);
+  const scripts = dependencyCruiserConfig.length > 0 ? runnableScripts.filter((name) => name !== "check:deps") : runnableScripts;
   return {
     optedIn,
     browserEntries,
@@ -866,9 +874,10 @@ function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
     resolveByPackage,
     packageRoots,
     knipConfig: knipConfig && existsSync7(knipConfig) ? knipConfig : null,
-    scripts: scriptNames.filter((name) => pkgScripts[name] != null),
+    scripts,
     knip: knipMode(repoGraph, deskGraph),
-    dependencyCruiserConfig: depCruise.filter((c) => existsSync7(join7(root, c)))
+    dependencyCruiserConfig,
+    dependencyCruiserPaths
   };
 }
 

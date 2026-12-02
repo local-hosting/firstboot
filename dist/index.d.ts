@@ -118,6 +118,10 @@ type EnsureResult = {
     exports: Record<string, string>;
     message?: string;
 };
+/**
+ * Same token preference as probe/publish: interactive shells prefer `gh auth token`
+ * over a stale parent `NODE_AUTH_TOKEN` / `GH_PAT` (YN0041 as unknown user).
+ */
 declare function ensureGitHubPackagesAuth(env?: NodeJS.ProcessEnv): EnsureResult;
 declare function applyEnsureToProcess(env?: NodeJS.ProcessEnv): EnsureResult;
 
@@ -196,9 +200,11 @@ type DependencyGraphPolicy = {
      */
     knip?: boolean | 'if-present' | 'never';
     /**
-     * Try `yarn run check:deps` / dependency-cruiser configs at these paths (relative to repo).
+     * Relative paths to dependency-cruiser configs (repo or desk).
      */
     dependencyCruiserConfig?: string | string[];
+    /** Repo roots passed to dependency-cruiser after `--config` (default `.`). */
+    dependencyCruiserPaths?: string[];
 };
 type TypecheckParityPolicy = {
     /** Run install vs Vitest/tsconfig parity step in `foothold graph check`. Default true when graph manifest exists. */
@@ -228,6 +234,7 @@ type ConsumerGraphManifest = {
     scripts?: string[];
     knip?: boolean | 'if-present' | 'never';
     dependencyCruiserConfig?: string | string[];
+    dependencyCruiserPaths?: string[];
     typecheckParity?: TypecheckParityPolicy;
 };
 type GraphCheckStepStatus = 'ok' | 'skipped' | 'failed';
@@ -360,6 +367,7 @@ type ResolvedGraphConfig = {
     scripts: string[];
     knip: boolean | 'if-present' | 'never';
     dependencyCruiserConfig: string[];
+    dependencyCruiserPaths: string[];
 };
 declare function resolveGraphConfigForRepo(repoRoot: string, deskPolicy: DependencyPolicyManifest | null, explicitRepoGraph?: ConsumerGraphManifest | null): ResolvedGraphConfig;
 
