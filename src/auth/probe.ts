@@ -2,7 +2,16 @@ import {
   loadConsumerScopesForRepo,
   manifestOrEmpty,
 } from '../discovery/manifest.js'
-import { normalizeToken, readGitHubPackagesToken } from './token.js'
+import {
+  normalizeToken,
+  readGitHubPackagesToken,
+  readPublishGitHubPackagesToken,
+} from './token.js'
+
+function probeToken(env: NodeJS.ProcessEnv): string | null {
+  const ci = env.CI === '1' || env.CI === 'true' || env.GITHUB_ACTIONS === 'true'
+  return ci ? readGitHubPackagesToken(env) : readPublishGitHubPackagesToken(env)
+}
 
 export type ProbeResult = {
   ok: boolean
@@ -15,7 +24,7 @@ export async function probeGitHubPackages(
   repoRoot: string = process.cwd(),
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ProbeResult> {
-  const token = readGitHubPackagesToken(env)
+  const token = probeToken(env)
   const manifest = manifestOrEmpty(loadConsumerScopesForRepo(repoRoot, env))
   const probePackages = manifest.probePackages ?? []
 

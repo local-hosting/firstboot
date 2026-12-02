@@ -45,7 +45,7 @@ import {
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-4AHRO2T3.js";
+} from "./chunk-IL45FW4H.js";
 
 // src/auth/token-export-guard.ts
 function isAgentCapturedStdout(env = process.env) {
@@ -63,7 +63,7 @@ function isAgentCapturedStdout(env = process.env) {
   }
   return false;
 }
-var TOKEN_EXPORT_REFUSED_MESSAGE = "Refusing to print auth tokens into agent-captured stdout. Use `foothold run -- \u2026` or `foothold publish --confirm -- \u2026` (tokens stay in process env). Override only in a trusted human TTY: FOOTHOLD_ALLOW_TOKEN_EXPORT=1";
+var TOKEN_EXPORT_REFUSED_MESSAGE = "Refusing to print auth tokens into agent-captured stdout. Use `foothold run -- \u2026` or `foothold publish --confirm` (tokens stay in process env). Override only in a trusted human TTY: FOOTHOLD_ALLOW_TOKEN_EXPORT=1";
 
 // src/cli.ts
 import { copyFileSync, mkdirSync } from "fs";
@@ -94,7 +94,7 @@ async function main() {
   foothold consumer-install [--cwd path]
   foothold install [--cwd path] [--dry-run] [--] [yarn-install-args...]
   foothold run [--literal-auth] [--cwd path] -- <command> [args...]
-  foothold publish [--cwd path] --confirm -- <command> [args...]
+  foothold publish [--cwd path] [--tag dist-tag] [--dry-run] --confirm
   foothold init [--cwd path] [--copy-examples]
   foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--brand-scan file] [--staged] [--json]
   foothold adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
@@ -212,14 +212,15 @@ async function main() {
     }
     case "publish": {
       const dash = argv.indexOf("--");
-      if (dash === -1 || dash + 1 >= argv.length) {
-        console.error("usage: foothold publish [--cwd path] --confirm -- <command> [args...]");
+      if (dash !== -1 && dash + 1 < argv.length) {
+        console.error("\u274C Remove passthrough after -- \u2014 use: foothold publish --confirm");
         process.exit(1);
       }
       const result = await runPublish({
         repoRoot: repoRoot(),
-        command: argv.slice(dash + 1),
         confirm: flag("--confirm"),
+        distTag: option("--tag"),
+        dryRun: flag("--dry-run"),
         skipProbe: flag("--skip-probe"),
         skipWriteProbe: flag("--skip-write-probe")
       });

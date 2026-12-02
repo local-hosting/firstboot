@@ -1,0 +1,6 @@
+{
+  "build": "yarn build:libs",
+  "assertPrivate": true,
+  "order": ["@my-org/pkg-a", "@my-org/pkg-b"],
+  "packages": ["@my-org/pkg-a", "@my-org/pkg-b"]
+}

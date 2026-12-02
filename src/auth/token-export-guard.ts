@@ -22,4 +22,4 @@ export function isAgentCapturedStdout(env: NodeJS.ProcessEnv = process.env): boo
 }
 
 export const TOKEN_EXPORT_REFUSED_MESSAGE =
-  'Refusing to print auth tokens into agent-captured stdout. Use `foothold run -- …` or `foothold publish --confirm -- …` (tokens stay in process env). Override only in a trusted human TTY: FOOTHOLD_ALLOW_TOKEN_EXPORT=1'
+  'Refusing to print auth tokens into agent-captured stdout. Use `foothold run -- …` or `foothold publish --confirm` (tokens stay in process env). Override only in a trusted human TTY: FOOTHOLD_ALLOW_TOKEN_EXPORT=1'

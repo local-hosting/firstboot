@@ -86,7 +86,7 @@ async function main(): Promise<void> {
   foothold consumer-install [--cwd path]
   foothold install [--cwd path] [--dry-run] [--] [yarn-install-args...]
   foothold run [--literal-auth] [--cwd path] -- <command> [args...]
-  foothold publish [--cwd path] --confirm -- <command> [args...]
+  foothold publish [--cwd path] [--tag dist-tag] [--dry-run] --confirm
   foothold init [--cwd path] [--copy-examples]
   foothold scan [--cwd path] [--parent dir] [--depth n] [--config org-scan.json] [--brand-scan file] [--staged] [--json]
   foothold adopt --config adopt.json [--dry-run] [--force-scopes] [--portal]
@@ -206,14 +206,15 @@ async function main(): Promise<void> {
     }
     case 'publish': {
       const dash = argv.indexOf('--')
-      if (dash === -1 || dash + 1 >= argv.length) {
-        console.error('usage: foothold publish [--cwd path] --confirm -- <command> [args...]')
+      if (dash !== -1 && dash + 1 < argv.length) {
+        console.error('❌ Remove passthrough after -- — use: foothold publish --confirm')
         process.exit(1)
       }
       const result = await runPublish({
         repoRoot: repoRoot(),
-        command: argv.slice(dash + 1),
         confirm: flag('--confirm'),
+        distTag: option('--tag'),
+        dryRun: flag('--dry-run'),
         skipProbe: flag('--skip-probe'),
         skipWriteProbe: flag('--skip-write-probe'),
       })

@@ -34,7 +34,16 @@ export {
 export { probeGitHubPackages, type ProbeResult } from './auth/probe.js'
 export { probeGitHubPackagesWrite, type ProbeWriteResult } from './auth/probe-write.js'
 export { runPublish, type PublishRunOptions, type PublishRunResult } from './publish/run.js'
-export { normalizeToken, readGitHubPackagesToken } from './auth/token.js'
+export { discoverPublishableWorkspaces } from './publish/discover.js'
+export { orderPublishableWorkspaces } from './publish/order.js'
+export { runWorkspacePublish, type WorkspacePublishOptions, type WorkspacePublishResult } from './publish/workspace.js'
+export { loadFootholdPublishManifest } from './publish/manifest.js'
+export type { FootholdPublishManifest, PublishableWorkspace } from './types/publish.js'
+export {
+  normalizeToken,
+  readGitHubPackagesToken,
+  readPublishGitHubPackagesToken,
+} from './auth/token.js'
 export {
   resolveAdoptConfigEnv,
   resolveDepsPolicyEnv,

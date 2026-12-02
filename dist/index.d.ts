@@ -155,8 +155,9 @@ declare function probeGitHubPackagesWrite(token: string, registry?: string, env?
 
 type PublishRunOptions = {
     repoRoot: string;
-    command: string[];
     confirm: boolean;
+    distTag?: string;
+    dryRun?: boolean;
     skipProbe?: boolean;
     skipWriteProbe?: boolean;
 };
@@ -166,9 +167,54 @@ type PublishRunResult = {
 };
 declare function runPublish(options: PublishRunOptions): Promise<PublishRunResult>;
 
+/** Optional repo policy at `.github/foothold/publish.json`. */
+type FootholdPublishManifest = {
+    /** npm package names — publish in this order when set (still must exist in workspace). */
+    order?: string[];
+    /** Shell command run once before publishing (e.g. `yarn build:libs`). */
+    build?: string;
+    /** When true (default), anonymous registry GET must fail after publish. */
+    assertPrivate?: boolean;
+    /** Limit to these workspace package names; default = all with publishConfig.registry. */
+    packages?: string[];
+};
+type PublishableWorkspace = {
+    name: string;
+    dir: string;
+    version: string;
+    registry: string;
+    access: 'public' | 'restricted';
+    private: boolean;
+};
+
+declare function discoverPublishableWorkspaces(repoRoot: string): PublishableWorkspace[];
+
+/** Topological order — workspace dependencies before dependents. */
+declare function orderPublishableWorkspaces(packages: PublishableWorkspace[], explicitOrder?: string[]): PublishableWorkspace[];
+
+type WorkspacePublishOptions = {
+    repoRoot: string;
+    env: NodeJS.ProcessEnv;
+    distTag?: string;
+    dryRun?: boolean;
+};
+type WorkspacePublishResult = {
+    status: number;
+    message?: string;
+    packages?: string[];
+};
+declare function runWorkspacePublish(options: WorkspacePublishOptions): WorkspacePublishResult;
+
+declare function loadFootholdPublishManifest(repoRoot: string): FootholdPublishManifest;
+
 declare function normalizeToken(token: string): string;
 /** Resolve a GitHub Packages token. `FOOTHOLD_PREFER_HOMENPMRC=1` tries ~/.npmrc first. */
 declare function readGitHubPackagesToken(env?: NodeJS.ProcessEnv): string | null;
+/**
+ * Token for `foothold publish`: interactive shells prefer `gh auth token` (SSO-aware)
+ * over stale `NODE_AUTH_TOKEN` / `GH_PAT` left in the parent shell. CI keeps env-first.
+ */
+declare function readPublishGitHubPackagesToken(env?: NodeJS.ProcessEnv): string | null;
 
 /** Canonical foothold env vars. */
 declare function resolveAdoptConfigEnv(env?: NodeJS.ProcessEnv): string | undefined;
@@ -824,4 +870,4 @@ declare function checkRuntime(config: WorkspaceRuntimeConfig, probe: RuntimeProb
  */
 declare function satisfiesVersion(actualRaw: string, rangeRaw: string): boolean;
 
-export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type BrandScanManifest, type BrowserGraphCheckOptions, type BrowserGraphViolation, type CheckoutReport, type CheckoutRootConfig, type ConfigAuditReport, type ConfigShadowReport, type ConsumerGraphManifest, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, DEFAULT_GRAPH_SCRIPTS, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyGraphPolicy, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskRootConfig, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type GraphCheckOptions, type GraphCheckReport, type GraphCheckStep, type GraphSyncReport, type LeakFinding, type LeakRuleId, type LeakScanSummary, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProbeWriteResult, type ProveStepResult, type PublishRunOptions, type PublishRunResult, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignConsumerNpmResolutionsFile, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkBrowserSourceGraph, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatBrowserGraphViolations, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatGraphCheckReport, formatGraphSyncReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadBrandScanForRepo, loadBrandScanManifest, loadConsumerGraphManifest, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeScopeCheckoutRoots, mergeYarnrcYaml, normalizeConsumerScopesManifest, normalizeToken, npmrcTemplateHash, orgNamedDependencyPolicyCandidates, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, probeGitHubPackagesWrite, readGitHubPackagesToken, readPackageRuntimeHints, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveBrandScanPath, resolveConsumerGraphPath, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveGraphConfigForRepo, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, runGraphCheck, runGraphSync, runPublish, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scanWorkflowPackageTokenPolicy, scopeHasLocalInstallHints, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };
+export { type AdoptConfig, type AdoptOptions, type AdoptParentConfig, type AdoptResult, type BrandScanManifest, type BrowserGraphCheckOptions, type BrowserGraphViolation, type CheckoutReport, type CheckoutRootConfig, type ConfigAuditReport, type ConfigShadowReport, type ConsumerGraphManifest, type ConsumerInstallOptions, type ConsumerScopesManifest, type ConsumerWorkspaceManifest, DEFAULT_GRAPH_SCRIPTS, type DepAlignChange, type DepAlignRepoReport, type DepAlignReport, type DependencyGraphPolicy, type DependencyPolicyManifest, type DepsSyncOptions, type DeskRepoEntry, type DeskRepoReport, type DeskReposFile, type DeskRootConfig, type DeskSyncOptions, type DeskSyncReport, type DoctorOptions, type DoctorReport, type EphemeralRegistryAuth, type FootholdInstallOptions, type FootholdInstallResult, type FootholdPublishManifest, type GraphCheckOptions, type GraphCheckReport, type GraphCheckStep, type GraphSyncReport, type LeakFinding, type LeakRuleId, type LeakScanSummary, type OrgScanConfig, POLICY_BLOCKS, type PackageOverrideConfig, type PolicyBlock, type ProbeResult, type ProbeWriteResult, type ProveStepResult, type PublishRunOptions, type PublishRunResult, type PublishableWorkspace, type ScopeConfig, type SiblingPortalPlan, type WorkspaceCheckout, type WorkspaceProveConfig, type WorkspacePublishOptions, type WorkspacePublishResult, type WorkspaceRuntimeConfig, type WriteRegistryOptions, type WriteRegistryResult, adoptConsumerRepo, adoptFromResolvedConfig, alignConsumerNpmResolutionsFile, alignManyRepos, alignRepo, applyAlignPackageJson, applyEnsureToProcess, applySiblingPortals, auditRepoConfigShadowing, bundledExampleDependencyPolicyPath, bundledExampleManifestPath, checkBrowserSourceGraph, checkRuntime, cloneCheckout, consumerOrgFolderName, createEphemeralRegistryAuth, defaultManifestPath, deriveCheckoutsFromScopes, deskConsumerScopesCandidates, deskDependencyPolicyCandidates, deskToCheckouts, discoverGitRepos, discoverPublishableWorkspaces, ensureGitHubPackagesAuth, exampleDependencyPolicyPath, findDeskFootholdDir, findOrgFolder, findParentForRepo, formatBrowserGraphViolations, formatConfigShadowReport, formatDepAlignReport, formatDeskSyncReport, formatDoctorReport, formatGraphCheckReport, formatGraphSyncReport, formatScanReport, generateNpmrc, inspectCheckout, inspectDeskRepo, isRegistryOnly, listDeclaredScopedDeps, listPackageJsonPaths, loadAdoptConfig, loadBrandScanForRepo, loadBrandScanManifest, loadConsumerGraphManifest, loadConsumerScopesForRepo, loadConsumerScopesManifest, loadConsumerWorkspaceManifest, loadDependencyPolicyForRepo, loadDependencyPolicyManifest, loadDeskReposFile, loadFootholdPublishManifest, loadOrgScanConfig, manifestOrEmpty, mergeRuntimeConfig, mergeScopeCheckoutRoots, mergeYarnrcYaml, normalizeConsumerScopesManifest, normalizeToken, npmrcTemplateHash, orderPublishableWorkspaces, orgNamedDependencyPolicyCandidates, parseScopedPackageName, planAlignPackageJson, planSiblingPortals, probeGitHubPackages, probeGitHubPackagesWrite, readGitHubPackagesToken, readPackageRuntimeHints, readPublishGitHubPackagesToken, registryBundleHash, resolveAdoptConfig, resolveAdoptConfigEnv, resolveBrandScanPath, resolveConsumerGraphPath, resolveConsumerScopesPath, resolveConsumerWorkspacePath, resolveDependencyPolicyPath, resolveDepsPolicyEnv, resolveDeskRepoRoots, resolveDeskReposPath, resolveGraphConfigForRepo, resolveNamedPackageInCheckout, resolveNpmrcTemplatePath, resolveOrgScanConfigPath, resolvePackageRootFromOrgLayout, resolveRootsFromConfig, resolveScanConfigEnv, resolveSiblingForInstall, resolveSiblingInstallPath, resolveWorkspaceForRepo, resolveYarnrcTemplatePath, runConfigAudit, runConsumerInstall, runDepsSync, runDoctor, runFootholdInstall, runGraphCheck, runGraphSync, runPublish, runWorkspacePublish, satisfiesVersion, scanManyRepos, scanRepoForLeaks, scanTextContent, scanWorkflowPackageTokenPolicy, scopeHasLocalInstallHints, scopePatternFromManifest, scopedRegistriesFromManifest, syncDesk, userConsumerScopesCandidates, writeConsumerRegistryFiles };

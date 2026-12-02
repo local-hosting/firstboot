@@ -32,12 +32,7 @@ var CI_CANDIDATES = [
   "PLATFORM_CI_GH_PAT",
   "PLATFORM_CI_NPM_TOKEN"
 ];
-function readGitHubPackagesToken(env = process.env) {
-  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === "1";
-  if (preferHome) {
-    const npmrc = readTokenFromNpmrc();
-    if (npmrc) return npmrc;
-  }
+function readEnvCandidates(env) {
   for (const key of CI_CANDIDATES) {
     const raw = env[key];
     if (raw) {
@@ -45,8 +40,40 @@ function readGitHubPackagesToken(env = process.env) {
       if (t) return t;
     }
   }
+  return null;
+}
+function isCiEnv(env) {
+  return env.CI === "1" || env.CI === "true" || env.GITHUB_ACTIONS === "true";
+}
+function readGitHubPackagesToken(env = process.env) {
+  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === "1";
+  if (preferHome) {
+    const npmrc = readTokenFromNpmrc();
+    if (npmrc) return npmrc;
+  }
+  const fromEnv = readEnvCandidates(env);
+  if (fromEnv) return fromEnv;
   const gh = readGhToken();
   if (gh) return gh;
+  if (!preferHome) {
+    const npmrc = readTokenFromNpmrc();
+    if (npmrc) return npmrc;
+  }
+  return null;
+}
+function readPublishGitHubPackagesToken(env = process.env) {
+  if (isCiEnv(env)) {
+    return readGitHubPackagesToken(env);
+  }
+  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === "1";
+  if (preferHome) {
+    const npmrc = readTokenFromNpmrc();
+    if (npmrc) return npmrc;
+  }
+  const gh = readGhToken();
+  if (gh) return gh;
+  const fromEnv = readEnvCandidates(env);
+  if (fromEnv) return fromEnv;
   if (!preferHome) {
     const npmrc = readTokenFromNpmrc();
     if (npmrc) return npmrc;
@@ -795,8 +822,12 @@ function createEphemeralRegistryAuth(repoRoot, token) {
 }
 
 // src/auth/probe.ts
+function probeToken(env) {
+  const ci = env.CI === "1" || env.CI === "true" || env.GITHUB_ACTIONS === "true";
+  return ci ? readGitHubPackagesToken(env) : readPublishGitHubPackagesToken(env);
+}
 async function probeGitHubPackages(repoRoot = process.cwd(), env = process.env) {
-  const token = readGitHubPackagesToken(env);
+  const token = probeToken(env);
   const manifest = manifestOrEmpty(loadConsumerScopesForRepo(repoRoot, env));
   const probePackages = manifest.probePackages ?? [];
   if (!token) {
@@ -4014,39 +4045,276 @@ function readGhWritePackagesHint(env) {
   }
 }
 
-// src/publish/run.ts
+// src/publish/discover.ts
+import { readFileSync as readFileSync30 } from "fs";
+import { dirname as dirname15, join as join29 } from "path";
+function discoverPublishableWorkspaces(repoRoot) {
+  const paths = listPackageJsonPaths(repoRoot, { includeWorkspaces: true });
+  const rootPkg = join29(repoRoot, "package.json");
+  const out = [];
+  for (const pkgPath of paths) {
+    if (pkgPath === rootPkg) continue;
+    let pkg;
+    try {
+      pkg = JSON.parse(readFileSync30(pkgPath, "utf8"));
+    } catch {
+      continue;
+    }
+    const registry = pkg.publishConfig?.registry?.trim();
+    if (!registry || !pkg.name || !pkg.version) continue;
+    const access = pkg.publishConfig?.access === "public" ? "public" : "restricted";
+    out.push({
+      name: pkg.name,
+      dir: dirname15(pkgPath),
+      version: pkg.version,
+      registry,
+      access,
+      private: pkg.private === true
+    });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// src/publish/manifest.ts
+import { existsSync as existsSync34, readFileSync as readFileSync31 } from "fs";
+import { join as join30 } from "path";
+var DEFAULT_PATHS = [
+  ".github/foothold/publish.json",
+  "config/foothold/publish.json"
+];
+function loadFootholdPublishManifest(repoRoot) {
+  for (const rel of DEFAULT_PATHS) {
+    const abs = join30(repoRoot, rel);
+    if (!existsSync34(abs)) continue;
+    try {
+      return JSON.parse(readFileSync31(abs, "utf8"));
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+// src/publish/order.ts
+import { readFileSync as readFileSync32 } from "fs";
+import { join as join31 } from "path";
+function workspaceDependencyNames(pkgPath, workspaceNames) {
+  try {
+    const j = JSON.parse(readFileSync32(pkgPath, "utf8"));
+    const merged = {
+      ...j.dependencies,
+      ...j.devDependencies,
+      ...j.peerDependencies,
+      ...j.optionalDependencies
+    };
+    const out = [];
+    for (const name of Object.keys(merged ?? {})) {
+      if (workspaceNames.has(name)) out.push(name);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+function orderPublishableWorkspaces(packages, explicitOrder) {
+  const byName = new Map(packages.map((p) => [p.name, p]));
+  if (explicitOrder?.length) {
+    const ordered = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const name of explicitOrder) {
+      const hit = byName.get(name);
+      if (hit) {
+        ordered.push(hit);
+        seen.add(name);
+      }
+    }
+    for (const pkg of packages) {
+      if (!seen.has(pkg.name)) ordered.push(pkg);
+    }
+    return ordered;
+  }
+  const names = new Set(packages.map((p) => p.name));
+  const remaining = /* @__PURE__ */ new Map();
+  const dependents = /* @__PURE__ */ new Map();
+  for (const pkg of packages) {
+    const deps = workspaceDependencyNames(join31(pkg.dir, "package.json"), names);
+    remaining.set(pkg.name, deps.length);
+    for (const dep of deps) {
+      const list = dependents.get(dep) ?? [];
+      list.push(pkg.name);
+      dependents.set(dep, list);
+    }
+  }
+  const queue = packages.filter((p) => (remaining.get(p.name) ?? 0) === 0).map((p) => p.name).sort();
+  const sorted = [];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    sorted.push(current);
+    for (const child of dependents.get(current) ?? []) {
+      const next = (remaining.get(child) ?? 0) - 1;
+      remaining.set(child, next);
+      if (next === 0) {
+        queue.push(child);
+        queue.sort();
+      }
+    }
+  }
+  if (sorted.length !== packages.length) {
+    return [...packages].sort((a, b) => a.name.localeCompare(b.name));
+  }
+  return sorted.map((name) => byName.get(name));
+}
+
+// src/publish/workspace.ts
+import { spawnSync as spawnSync6 } from "child_process";
+import { readFileSync as readFileSync33, writeFileSync as writeFileSync9 } from "fs";
+import { join as join32 } from "path";
+
+// src/publish/assert-private.ts
 import { spawnSync as spawnSync5 } from "child_process";
+function assertAnonymousCannotViewPackage(options) {
+  const spec = options.distTag && options.distTag !== "latest" ? `${options.name}@${options.distTag}` : `${options.name}@${options.version}`;
+  const env = { ...process.env };
+  delete env.NPM_CONFIG_USERCONFIG;
+  delete env.npm_config_userconfig;
+  delete env.NODE_AUTH_TOKEN;
+  delete env.NPM_TOKEN;
+  delete env.GH_PAT;
+  env.NPM_CONFIG_USERCONFIG = "/dev/null";
+  const r = spawnSync5(
+    "npm",
+    ["--userconfig=/dev/null", "view", spec, "version", "--registry", options.registry],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env }
+  );
+  if (r.status === 0) {
+    return {
+      ok: false,
+      message: `${spec} is visible without auth on ${options.registry}`
+    };
+  }
+  return { ok: true };
+}
+
+// src/publish/workspace.ts
+function filterPackages(packages, manifestPackages) {
+  if (!manifestPackages?.length) return packages;
+  const allow = new Set(manifestPackages);
+  return packages.filter((p) => allow.has(p.name));
+}
+function withUnprivateForPublish(pkgDir, fn) {
+  const pkgPath = join32(pkgDir, "package.json");
+  const original = readFileSync33(pkgPath, "utf8");
+  const parsed = JSON.parse(original);
+  let touched = false;
+  try {
+    if (parsed.private === true) {
+      parsed.private = false;
+      touched = true;
+    }
+    if (touched) {
+      writeFileSync9(pkgPath, `${JSON.stringify(parsed, null, 2)}
+`, "utf8");
+    }
+    return fn();
+  } finally {
+    if (touched) writeFileSync9(pkgPath, original, "utf8");
+  }
+}
+function publishOneWorkspace(pkg, env, distTag, dryRun) {
+  const access = pkg.access === "public" ? "public" : "restricted";
+  const args = ["npm", "publish", "--access", access];
+  if (distTag && distTag !== "latest") {
+    args.push("--tag", distTag);
+  }
+  if (dryRun) {
+    console.log(`[dry-run] ${pkg.name}@${pkg.version} \u2192 ${pkg.registry} (${distTag})`);
+    return 0;
+  }
+  return withUnprivateForPublish(pkg.dir, () => {
+    const r = spawnSync6("yarn", args, {
+      cwd: pkg.dir,
+      stdio: "inherit",
+      shell: false,
+      env: { ...env, NPM_CONFIG_REGISTRY: pkg.registry }
+    });
+    return r.status ?? 1;
+  });
+}
+function runWorkspacePublish(options) {
+  const manifest = loadFootholdPublishManifest(options.repoRoot);
+  const distTag = options.distTag ?? "latest";
+  const discovered = discoverPublishableWorkspaces(options.repoRoot);
+  if (discovered.length === 0) {
+    return {
+      status: 1,
+      message: "No publishable workspaces (need publishConfig.registry on workspace package.json)."
+    };
+  }
+  const filtered = filterPackages(discovered, manifest.packages);
+  const ordered = orderPublishableWorkspaces(filtered, manifest.order);
+  if (manifest.build && !options.dryRun) {
+    console.log(`\u25B6 ${manifest.build}`);
+    const build = spawnSync6(manifest.build, {
+      cwd: options.repoRoot,
+      shell: true,
+      stdio: "inherit",
+      env: options.env
+    });
+    if ((build.status ?? 1) !== 0) {
+      return { status: build.status ?? 1, message: `Pre-publish build failed: ${manifest.build}` };
+    }
+  }
+  console.log(`\u25B6 publish ${ordered.length} workspace package(s) (tag: ${distTag})`);
+  for (const pkg of ordered) {
+    console.log(`
+\u{1F680} ${pkg.name}@${pkg.version}`);
+    const code = publishOneWorkspace(pkg, options.env, distTag, options.dryRun === true);
+    if (code !== 0) {
+      return { status: code, message: `Publish failed: ${pkg.name}@${pkg.version}` };
+    }
+    console.log(`   \u2705 ${pkg.name}@${pkg.version}`);
+  }
+  const assertPrivate = manifest.assertPrivate !== false;
+  if (assertPrivate && !options.dryRun) {
+    console.log("\n\u{1F512} Asserting packages are not anonymously installable...");
+    for (const pkg of ordered) {
+      const check = assertAnonymousCannotViewPackage({
+        registry: pkg.registry,
+        name: pkg.name,
+        version: pkg.version,
+        distTag
+      });
+      if (!check.ok) {
+        return { status: 1, message: check.message };
+      }
+      console.log(`   \u2705 anonymous blocked: ${pkg.name}@${pkg.version}`);
+    }
+  }
+  return { status: 0, packages: ordered.map((p) => p.name) };
+}
+
+// src/publish/run.ts
+var USAGE = "Usage: foothold publish --confirm [--tag dist-tag] [--dry-run]  (workspace packages with publishConfig.registry)";
 async function runPublish(options) {
   if (!options.confirm) {
     return {
       status: 1,
-      message: "Refusing registry publish without --confirm. Usage: foothold publish --confirm -- <command> [args...]"
+      message: `Refusing registry publish without --confirm. ${USAGE}`
     };
   }
-  if (options.command.length === 0) {
+  const tokenRaw = readPublishGitHubPackagesToken(process.env);
+  if (!tokenRaw) {
     return {
       status: 1,
-      message: "Missing publish command. Usage: foothold publish --confirm -- <command> [args...]"
+      message: "No GitHub Packages token. Run: gh auth login -s write:packages,read:packages (SSO per org) or set NODE_AUTH_TOKEN in CI."
     };
   }
-  const ensured = applyEnsureToProcess();
-  if (!ensured.ok || !ensured.token) {
-    return {
-      status: 1,
-      message: ensured.message ?? "GitHub Packages auth required (foothold ensure)"
-    };
-  }
-  if (!options.skipProbe) {
-    const readProbe = await probeGitHubPackages(options.repoRoot);
-    if (!readProbe.ok) {
-      return {
-        status: 1,
-        message: readProbe.message ?? "GitHub Packages read probe failed"
-      };
-    }
-  }
+  const token = normalizeToken(tokenRaw);
+  process.env.NODE_AUTH_TOKEN = token;
+  process.env.NPM_TOKEN = token;
+  process.env.GH_PAT = token;
   if (!options.skipWriteProbe) {
-    const writeProbe = await probeGitHubPackagesWrite(ensured.token);
+    const writeProbe = await probeGitHubPackagesWrite(token);
     if (!writeProbe.ok) {
       return {
         status: 1,
@@ -4055,28 +4323,36 @@ async function runPublish(options) {
     }
     console.log(`\u2705 publish auth ok (${writeProbe.username})`);
   }
+  if (!options.skipProbe) {
+    const readProbe = await probeGitHubPackages(options.repoRoot, process.env);
+    if (!readProbe.ok) {
+      console.warn(
+        `\u26A0\uFE0F  ${readProbe.message ?? "GitHub Packages read probe failed"} \u2014 continuing after publish whoami ok`
+      );
+    }
+  }
   const childEnv = { ...process.env, FOOTHOLD_PUBLISH: "1" };
   try {
-    Object.assign(childEnv, createEphemeralRegistryAuth(options.repoRoot, ensured.token).env);
+    Object.assign(childEnv, createEphemeralRegistryAuth(options.repoRoot, token).env);
   } catch (err) {
     return {
       status: 1,
       message: `registry auth: ${err instanceof Error ? err.message : String(err)}`
     };
   }
-  const [cmd, ...args] = options.command;
-  const r = spawnSync5(cmd, args, {
-    cwd: options.repoRoot,
-    stdio: "inherit",
-    shell: false,
-    env: childEnv
+  const ws = runWorkspacePublish({
+    repoRoot: options.repoRoot,
+    env: childEnv,
+    distTag: options.distTag,
+    dryRun: options.dryRun
   });
-  return { status: r.status ?? 1 };
+  return { status: ws.status, message: ws.message };
 }
 
 export {
   normalizeToken,
   readGitHubPackagesToken,
+  readPublishGitHubPackagesToken,
   ensureGitHubPackagesAuth,
   applyEnsureToProcess,
   scopedRegistriesFromManifest,
@@ -4195,5 +4471,9 @@ export {
   formatDeskSyncReport,
   deskToCheckouts,
   probeGitHubPackagesWrite,
+  discoverPublishableWorkspaces,
+  loadFootholdPublishManifest,
+  orderPublishableWorkspaces,
+  runWorkspacePublish,
   runPublish
 };

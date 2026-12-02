@@ -31,7 +31,7 @@ Foothold is that shared tool once, so product repos stay thin.
 ## What it does
 
 1. **Auth** — find a GitHub Packages token and write the `.npmrc` / `.yarnrc.yml` your scopes need.
-2. **Publish** — `foothold publish --confirm -- …` runs ensure + read/write probes, ephemeral registry auth, then your repo publish script (no ad-hoc env gates).
+2. **Publish** — `foothold publish --confirm` discovers workspace packages with `publishConfig.registry`, runs probes + ephemeral auth, then `yarn npm publish` per package (`prepublishOnly` owns repo-specific prep).
 3. **Install** — run Yarn; if a dependency is checked out next to you, use that folder; otherwise use the registry.
 4. **Postinstall links** — when you clone a sibling later, hook it up without a full re-solve ritual.
 5. **Doctor** — check that your local layout of related repos still makes sense on this machine.

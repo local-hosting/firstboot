@@ -1,13 +1,14 @@
-import { spawnSync } from 'node:child_process'
-import { applyEnsureToProcess } from '../auth/ensure.js'
 import { createEphemeralRegistryAuth } from '../auth/ephemeral.js'
 import { probeGitHubPackages } from '../auth/probe.js'
 import { probeGitHubPackagesWrite } from '../auth/probe-write.js'
+import { normalizeToken, readPublishGitHubPackagesToken } from '../auth/token.js'
+import { runWorkspacePublish } from './workspace.js'
 
 export type PublishRunOptions = {
   repoRoot: string
-  command: string[]
   confirm: boolean
+  distTag?: string
+  dryRun?: boolean
   skipProbe?: boolean
   skipWriteProbe?: boolean
 }
@@ -17,41 +18,32 @@ export type PublishRunResult = {
   message?: string
 }
 
+const USAGE =
+  'Usage: foothold publish --confirm [--tag dist-tag] [--dry-run]  (workspace packages with publishConfig.registry)'
+
 export async function runPublish(options: PublishRunOptions): Promise<PublishRunResult> {
   if (!options.confirm) {
     return {
       status: 1,
+      message: `Refusing registry publish without --confirm. ${USAGE}`,
+    }
+  }
+
+  const tokenRaw = readPublishGitHubPackagesToken(process.env)
+  if (!tokenRaw) {
+    return {
+      status: 1,
       message:
-        'Refusing registry publish without --confirm. Usage: foothold publish --confirm -- <command> [args...]',
+        'No GitHub Packages token. Run: gh auth login -s write:packages,read:packages (SSO per org) or set NODE_AUTH_TOKEN in CI.',
     }
   }
-  if (options.command.length === 0) {
-    return {
-      status: 1,
-      message: 'Missing publish command. Usage: foothold publish --confirm -- <command> [args...]',
-    }
-  }
-
-  const ensured = applyEnsureToProcess()
-  if (!ensured.ok || !ensured.token) {
-    return {
-      status: 1,
-      message: ensured.message ?? 'GitHub Packages auth required (foothold ensure)',
-    }
-  }
-
-  if (!options.skipProbe) {
-    const readProbe = await probeGitHubPackages(options.repoRoot)
-    if (!readProbe.ok) {
-      return {
-        status: 1,
-        message: readProbe.message ?? 'GitHub Packages read probe failed',
-      }
-    }
-  }
+  const token = normalizeToken(tokenRaw)
+  process.env.NODE_AUTH_TOKEN = token
+  process.env.NPM_TOKEN = token
+  process.env.GH_PAT = token
 
   if (!options.skipWriteProbe) {
-    const writeProbe = await probeGitHubPackagesWrite(ensured.token)
+    const writeProbe = await probeGitHubPackagesWrite(token)
     if (!writeProbe.ok) {
       return {
         status: 1,
@@ -61,9 +53,18 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
     console.log(`✅ publish auth ok (${writeProbe.username})`)
   }
 
+  if (!options.skipProbe) {
+    const readProbe = await probeGitHubPackages(options.repoRoot, process.env)
+    if (!readProbe.ok) {
+      console.warn(
+        `⚠️  ${readProbe.message ?? 'GitHub Packages read probe failed'} — continuing after publish whoami ok`,
+      )
+    }
+  }
+
   const childEnv: NodeJS.ProcessEnv = { ...process.env, FOOTHOLD_PUBLISH: '1' }
   try {
-    Object.assign(childEnv, createEphemeralRegistryAuth(options.repoRoot, ensured.token).env)
+    Object.assign(childEnv, createEphemeralRegistryAuth(options.repoRoot, token).env)
   } catch (err) {
     return {
       status: 1,
@@ -71,12 +72,11 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
     }
   }
 
-  const [cmd, ...args] = options.command
-  const r = spawnSync(cmd!, args, {
-    cwd: options.repoRoot,
-    stdio: 'inherit',
-    shell: false,
+  const ws = runWorkspacePublish({
+    repoRoot: options.repoRoot,
     env: childEnv,
+    distTag: options.distTag,
+    dryRun: options.dryRun,
   })
-  return { status: r.status ?? 1 }
+  return { status: ws.status, message: ws.message }
 }
