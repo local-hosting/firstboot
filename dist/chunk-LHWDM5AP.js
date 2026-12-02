@@ -32,12 +32,7 @@ var CI_CANDIDATES = [
   "PLATFORM_CI_GH_PAT",
   "PLATFORM_CI_NPM_TOKEN"
 ];
-function readGitHubPackagesToken(env = process.env) {
-  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === "1";
-  if (preferHome) {
-    const npmrc = readTokenFromNpmrc();
-    if (npmrc) return npmrc;
-  }
+function readEnvCandidates(env) {
   for (const key of CI_CANDIDATES) {
     const raw = env[key];
     if (raw) {
@@ -45,6 +40,19 @@ function readGitHubPackagesToken(env = process.env) {
       if (t) return t;
     }
   }
+  return null;
+}
+function isCiEnv(env) {
+  return env.CI === "1" || env.CI === "true" || env.GITHUB_ACTIONS === "true";
+}
+function readGitHubPackagesToken(env = process.env) {
+  const preferHome = env.FOOTHOLD_PREFER_HOMENPMRC === "1";
+  if (preferHome) {
+    const npmrc = readTokenFromNpmrc();
+    if (npmrc) return npmrc;
+  }
+  const fromEnv = readEnvCandidates(env);
+  if (fromEnv) return fromEnv;
   const gh = readGhToken();
   if (gh) return gh;
   if (!preferHome) {
@@ -52,9 +60,6 @@ function readGitHubPackagesToken(env = process.env) {
     if (npmrc) return npmrc;
   }
   return null;
-}
-function isCiEnv(env) {
-  return env.CI === "1" || env.CI === "true" || env.GITHUB_ACTIONS === "true";
 }
 function readPublishGitHubPackagesToken(env = process.env) {
   if (isCiEnv(env)) {
@@ -67,13 +72,8 @@ function readPublishGitHubPackagesToken(env = process.env) {
   }
   const gh = readGhToken();
   if (gh) return gh;
-  for (const key of CI_CANDIDATES) {
-    const raw = env[key];
-    if (raw) {
-      const t = normalizeToken(raw);
-      if (t) return t;
-    }
-  }
+  const fromEnv = readEnvCandidates(env);
+  if (fromEnv) return fromEnv;
   if (!preferHome) {
     const npmrc = readTokenFromNpmrc();
     if (npmrc) return npmrc;
@@ -815,7 +815,7 @@ function createEphemeralRegistryAuth(repoRoot, token) {
 
 // src/auth/probe.ts
 async function probeGitHubPackages(repoRoot = process.cwd(), env = process.env) {
-  const token = readGitHubPackagesToken(env);
+  const token = readPublishGitHubPackagesToken(env);
   const manifest = manifestOrEmpty(loadConsumerScopesForRepo(repoRoot, env));
   const probePackages = manifest.probePackages ?? [];
   if (!token) {
@@ -4156,6 +4156,7 @@ function deskToCheckouts(desk, consumerRelPath) {
 export {
   normalizeToken,
   readGitHubPackagesToken,
+  readPublishGitHubPackagesToken,
   ensureGitHubPackagesAuth,
   applyEnsureToProcess,
   scopedRegistriesFromManifest,

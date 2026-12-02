@@ -68,6 +68,7 @@ import {
   probeGitHubPackages,
   readGitHubPackagesToken,
   readPackageRuntimeHints,
+  readPublishGitHubPackagesToken,
   registryBundleHash,
   resolveAdoptConfig,
   resolveAdoptConfigEnv,
@@ -112,7 +113,7 @@ import {
   syncDesk,
   userConsumerScopesCandidates,
   writeConsumerRegistryFiles
-} from "./chunk-MOMYPKFH.js";
+} from "./chunk-LHWDM5AP.js";
 export {
   DEFAULT_GRAPH_SCRIPTS,
   POLICY_BLOCKS,
@@ -183,6 +184,7 @@ export {
   probeGitHubPackages,
   readGitHubPackagesToken,
   readPackageRuntimeHints,
+  readPublishGitHubPackagesToken,
   registryBundleHash,
   resolveAdoptConfig,
   resolveAdoptConfigEnv,
