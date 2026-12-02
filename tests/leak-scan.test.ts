@@ -10,11 +10,25 @@ describe('scanTextContent', () => {
       '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}',
       '//npm.pkg.github.com/:_authToken=${NPM_TOKEN:-}',
       '//npm.pkg.github.com/:_authToken=YOUR_GITHUB_TOKEN',
-      'NODE_AUTH_TOKEN=${{ secrets.GH_PAT }}',
     ]
     for (const line of lines) {
       expect(scanTextContent('/repo', '.npmrc', line)).toEqual([])
     }
+  })
+
+  it('flags repo-stored package tokens in GitHub workflows', () => {
+    const banned = [
+      'NODE_AUTH_TOKEN: ${{ secrets.GH_PAT }}',
+      'YARN_NPM_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
+      'token: ${{ secrets.GH_PAT }}',
+    ]
+    for (const line of banned) {
+      const findings = scanTextContent('/repo', '.github/workflows/ci.yml', line)
+      expect(findings.some((f) => f.rule === 'workflow-package-token-secret')).toBe(true)
+    }
+    expect(
+      scanTextContent('/repo', '.github/workflows/ci.yml', 'NODE_AUTH_TOKEN: ${{ github.token }}'),
+    ).toEqual([])
   })
 
   it('flags literal github npm auth and PAT patterns', () => {
