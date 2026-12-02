@@ -1,6 +1,6 @@
 {
   "name": "foothold",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "Desk layout, GitHub Packages auth, sibling install, and cross-machine doctor",
   "type": "module",
   "license": "MIT",
@@ -53,11 +53,11 @@
     "registry": "https://registry.npmjs.org/"
   },
   "dependencies": {
-    "@westlane/vite-resolver": "^0.1.9",
+    "@westlane/vite-resolver": "^0.1.10",
     "yaml": "^2.9.0"
   },
   "peerDependencies": {
-    "@westlane/vite-resolver": ">=0.1.9",
+    "@westlane/vite-resolver": ">=0.1.10",
     "vite": ">=5.0.0"
   },
   "peerDependenciesMeta": {

@@ -43,6 +43,8 @@ export type ResolvedGraphConfig = {
   optedIn: boolean
   browserEntries: string[]
   preferBrowser: boolean
+  preferBrowserRootOnly: boolean
+  resolveByPackage: Record<string, import('../types/graph-policy.js').ConsumerPackageResolvePolicy>
   packageRoots: Record<string, string>
   knipConfig: string | null
   scripts: string[]
@@ -100,6 +102,13 @@ export function resolveGraphConfigForRepo(
   ).map((e) => resolve(root, e))
 
   const preferBrowser = repoGraph?.preferBrowser ?? deskGraph?.preferBrowser ?? true
+  const preferBrowserRootOnly =
+    repoGraph?.preferBrowserRootOnly ?? deskGraph?.preferBrowserRootOnly ?? true
+
+  const resolveByPackage: ResolvedGraphConfig['resolveByPackage'] = {
+    ...(deskGraph?.resolveByPackage ?? {}),
+    ...(repoGraph?.resolveByPackage ?? {}),
+  }
 
   const packageRoots: Record<string, string> = {}
   const mergeRoots = (map?: Record<string, string>) => {
@@ -110,6 +119,16 @@ export function resolveGraphConfigForRepo(
   }
   mergeRoots(deskGraph?.packageRoots)
   mergeRoots(repoGraph?.packageRoots)
+
+  if (preferBrowser) {
+    for (const packageName of Object.keys(packageRoots)) {
+      if (resolveByPackage[packageName] != null) continue
+      resolveByPackage[packageName] = {
+        preferBrowser: true,
+        preferBrowserRootOnly,
+      }
+    }
+  }
 
   const knipConfigRel = repoGraph?.knipConfig ?? deskGraph?.knipConfig ?? null
   const knipConfig = knipConfigRel ? resolve(root, knipConfigRel) : null
@@ -144,6 +163,8 @@ export function resolveGraphConfigForRepo(
     optedIn,
     browserEntries,
     preferBrowser,
+    preferBrowserRootOnly,
+    resolveByPackage,
     packageRoots,
     knipConfig: knipConfig && existsSync(knipConfig) ? knipConfig : null,
     scripts: scriptNames.filter((name) => pkgScripts[name] != null),

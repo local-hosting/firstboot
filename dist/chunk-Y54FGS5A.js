@@ -2,18 +2,21 @@ import {
   bundledExampleDependencyPolicyPath,
   isRegistryOnly,
   listDeclaredScopedDeps,
+  loadConsumerGraphManifest,
   loadConsumerScopesForRepo,
   manifestOrEmpty,
   packageRootDir,
   parseScopedPackageName,
   readConsumerInstallConfig,
+  resolveConsumerGraphPath,
   resolveDependencyPolicyPath,
+  resolveGraphConfigForRepo,
   resolveOrgScanConfigPath,
   resolvePackageRootFromOrgLayout,
   resolveRootFromEnv,
   resolveSiblingInstallPath,
   scopeSkipsSiblingInstall
-} from "./chunk-2OMFA7HO.js";
+} from "./chunk-AS75UQMR.js";
 
 // src/auth/token.ts
 import { execSync } from "child_process";
@@ -1633,109 +1636,9 @@ function runDepsSync(options) {
   });
 }
 
-// src/graph/discover.ts
-import { existsSync as existsSync18, readFileSync as readFileSync13 } from "fs";
-import { join as join15, resolve as resolve12 } from "path";
-var DEFAULT_GRAPH_SCRIPTS = [
-  "check:graph",
-  "check:deps",
-  "check:browser-graph",
-  "deps:layers"
-];
-var CONSUMER_GRAPH_CANDIDATES = [
-  "consumer-graph.json",
-  "tooling/consumer-graph.json",
-  ".github/foothold/consumer-graph.json",
-  "config/consumer-graph.json"
-];
-var DEFAULT_DEPCRUISE_CONFIGS = [
-  "config/dependency-cruiser.mjs",
-  "config/dependency-cruiser.cjs",
-  "tooling/dependency-cruiser.mjs"
-];
-function resolveConsumerGraphPath(repoRoot) {
-  const root = resolve12(repoRoot);
-  for (const rel of CONSUMER_GRAPH_CANDIDATES) {
-    const path = join15(root, rel);
-    if (existsSync18(path)) return path;
-  }
-  return null;
-}
-function loadConsumerGraphManifest(path) {
-  return JSON.parse(readFileSync13(path, "utf8"));
-}
-function mergeStringLists(...lists) {
-  const out = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const list of lists) {
-    if (!list) continue;
-    for (const item of list) {
-      if (seen.has(item)) continue;
-      seen.add(item);
-      out.push(item);
-    }
-  }
-  return out;
-}
-function knipMode(repo, desk) {
-  if (repo?.knip != null) return repo.knip;
-  if (desk?.knip != null) return desk.knip;
-  return "if-present";
-}
-function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
-  const root = resolve12(repoRoot);
-  const repoGraphPath = resolveConsumerGraphPath(root);
-  const repoGraph = explicitRepoGraph ?? (repoGraphPath ? loadConsumerGraphManifest(repoGraphPath) : null);
-  const deskGraph = deskPolicy?.graph ?? null;
-  const pkgPath = join15(root, "package.json");
-  let pkgScripts = {};
-  if (existsSync18(pkgPath)) {
-    const pkg = JSON.parse(readFileSync13(pkgPath, "utf8"));
-    pkgScripts = pkg.scripts ?? {};
-  }
-  const browserEntries = mergeStringLists(
-    deskGraph?.browserEntries,
-    repoGraph?.browserEntries
-  ).map((e) => resolve12(root, e));
-  const preferBrowser = repoGraph?.preferBrowser ?? deskGraph?.preferBrowser ?? true;
-  const packageRoots = {};
-  const mergeRoots = (map) => {
-    if (!map) return;
-    for (const [name, rel] of Object.entries(map)) {
-      packageRoots[name] = resolve12(root, rel);
-    }
-  };
-  mergeRoots(deskGraph?.packageRoots);
-  mergeRoots(repoGraph?.packageRoots);
-  const knipConfigRel = repoGraph?.knipConfig ?? deskGraph?.knipConfig ?? null;
-  const knipConfig = knipConfigRel ? resolve12(root, knipConfigRel) : null;
-  const scriptNames = mergeStringLists(
-    deskGraph?.scripts,
-    repoGraph?.scripts,
-    deskGraph?.scripts == null && repoGraph?.scripts == null ? [...DEFAULT_GRAPH_SCRIPTS] : void 0
-  );
-  const depCruise = mergeStringLists(
-    typeof deskGraph?.dependencyCruiserConfig === "string" ? [deskGraph.dependencyCruiserConfig] : deskGraph?.dependencyCruiserConfig,
-    typeof repoGraph?.dependencyCruiserConfig === "string" ? [repoGraph.dependencyCruiserConfig] : repoGraph?.dependencyCruiserConfig,
-    ...DEFAULT_DEPCRUISE_CONFIGS.map((c) => existsSync18(join15(root, c)) ? [c] : void 0)
-  );
-  const hasCheckGraphScript = Boolean(pkgScripts["check:graph"]?.includes("foothold graph"));
-  const optedIn = browserEntries.length > 0 || repoGraphPath != null || hasCheckGraphScript || scriptNames.some((name) => pkgScripts[name] != null) || depCruise.length > 0;
-  return {
-    optedIn,
-    browserEntries,
-    preferBrowser,
-    packageRoots,
-    knipConfig: knipConfig && existsSync18(knipConfig) ? knipConfig : null,
-    scripts: scriptNames.filter((name) => pkgScripts[name] != null),
-    knip: knipMode(repoGraph, deskGraph),
-    dependencyCruiserConfig: depCruise.filter((c) => existsSync18(join15(root, c)))
-  };
-}
-
 // src/graph/browser-source-graph.ts
-import { existsSync as existsSync19, readFileSync as readFileSync14 } from "fs";
-import { dirname as dirname5, join as join16, resolve as resolve13 } from "path";
+import { existsSync as existsSync18, readFileSync as readFileSync13 } from "fs";
+import { dirname as dirname5, join as join15, resolve as resolve12 } from "path";
 import { resolvePackageExport } from "@westlane/vite-resolver";
 var IMPORT_EXPORT_RE = /^\s*(?:import|export)(?!\s+type\b)\s+(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
 var TYPE_ONLY_RE = /^\s*(?:import|export)\s+type\b/;
@@ -1746,32 +1649,32 @@ function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 }
 function resolveExistingModulePath(candidate) {
-  if (existsSync19(candidate)) return candidate;
+  if (existsSync18(candidate)) return candidate;
   const tries = [
     `${candidate}.ts`,
     `${candidate}.tsx`,
     `${candidate}.js`,
     `${candidate}.mjs`,
-    join16(candidate, "index.ts"),
-    join16(candidate, "index.tsx"),
-    join16(candidate, "index.js"),
-    join16(candidate, "index.browser.ts")
+    join15(candidate, "index.ts"),
+    join15(candidate, "index.tsx"),
+    join15(candidate, "index.js"),
+    join15(candidate, "index.browser.ts")
   ];
   for (const path of tries) {
-    if (existsSync19(path)) return path;
+    if (existsSync18(path)) return path;
   }
   return null;
 }
 function resolveRelativeImport(fromFile, spec) {
   if (!spec.startsWith(".")) return null;
-  const target = resolve13(dirname5(fromFile), spec);
+  const target = resolve12(dirname5(fromFile), spec);
   return resolveExistingModulePath(target);
 }
 function findPackageJson(fromFile) {
   let dir = dirname5(fromFile);
   for (let i = 0; i < 24; i++) {
-    const candidate = join16(dir, "package.json");
-    if (existsSync19(candidate)) return candidate;
+    const candidate = join15(dir, "package.json");
+    if (existsSync18(candidate)) return candidate;
     const parent = dirname5(dir);
     if (parent === dir) break;
     dir = parent;
@@ -1792,13 +1695,13 @@ function resolvePackageImport(fromFile, specifier) {
   if (!specifier.startsWith("#")) return null;
   const pkgPath = findPackageJson(fromFile);
   if (!pkgPath) return null;
-  const manifest = JSON.parse(readFileSync14(pkgPath, "utf8"));
+  const manifest = JSON.parse(readFileSync13(pkgPath, "utf8"));
   const importsMap = manifest.imports;
   if (!importsMap) return null;
   const pkgDir = dirname5(pkgPath);
   const mapToAbs = (mapped) => {
     const rel = mapped.startsWith("./") ? mapped.slice(2) : mapped;
-    const abs = join16(pkgDir, rel);
+    const abs = join15(pkgDir, rel);
     return resolveExistingModulePath(abs);
   };
   if (importsMap[specifier]) {
@@ -1833,8 +1736,8 @@ function packageNameFromSpecifier(specifier) {
 function findInstalledPackageRoot(fromFile, packageName) {
   let dir = dirname5(fromFile);
   for (let i = 0; i < 32; i++) {
-    const candidate = join16(dir, "node_modules", packageName, "package.json");
-    if (existsSync19(candidate)) return dirname5(candidate);
+    const candidate = join15(dir, "node_modules", packageName, "package.json");
+    if (existsSync18(candidate)) return dirname5(candidate);
     const parent = dirname5(dir);
     if (parent === dir) break;
     dir = parent;
@@ -1850,11 +1753,16 @@ function resolveScopedPackageImport(fromFile, specifier, options) {
   const packageRoot = options.packageRoots?.[packageName] ?? findInstalledPackageRoot(fromFile, packageName);
   if (!packageRoot) return null;
   const preferBrowser = options.preferBrowser ?? DEFAULT_OPTIONS.preferBrowser;
+  const preferBrowserRootOnly = options.preferBrowserRootOnly ?? true;
   const fsPath = resolvePackageExport(
     {
       packageName,
       packageRoot,
-      resolve: { preferBrowser, preferBuilt: !preferBrowser }
+      resolve: {
+        preferBrowser,
+        preferBrowserRootOnly,
+        preferBuilt: false
+      }
     },
     specifier
   );
@@ -1868,20 +1776,20 @@ function browserSiblingPath(filePath) {
   }
   if (normalized.includes(".node.")) {
     const twin = filePath.replace(".node.", ".browser.");
-    return existsSync19(twin) ? twin : null;
+    return existsSync18(twin) ? twin : null;
   }
   if (normalized.endsWith("/index.ts") || normalized.endsWith("/index.tsx")) {
     const twin = filePath.replace(/index\.tsx?$/, "index.browser.ts");
-    return existsSync19(twin) ? twin : null;
+    return existsSync18(twin) ? twin : null;
   }
   if (normalized.endsWith(".ts") || normalized.endsWith(".tsx")) {
     const twin = filePath.replace(/\.tsx?$/, ".browser.ts");
-    return existsSync19(twin) ? twin : null;
+    return existsSync18(twin) ? twin : null;
   }
   return null;
 }
 function collectRuntimeSpecs(filePath) {
-  const text = stripComments(readFileSync14(filePath, "utf8"));
+  const text = stripComments(readFileSync13(filePath, "utf8"));
   const specs = [];
   for (const line of text.split("\n")) {
     if (TYPE_ONLY_RE.test(line.trim())) continue;
@@ -1927,9 +1835,9 @@ function visitFile(filePath, violations, seen, options) {
     }
     const twin = browserSiblingPath(resolved);
     if (twin) {
-      const twinAbs = resolve13(twin);
-      const resolvedAbs = resolve13(resolved);
-      const importerAbs = resolve13(filePath);
+      const twinAbs = resolve12(twin);
+      const resolvedAbs = resolve12(resolved);
+      const importerAbs = resolve12(filePath);
       if (twinAbs === importerAbs) {
         visitFile(resolved, violations, seen, options);
         continue;
@@ -1951,8 +1859,8 @@ function checkBrowserSourceGraph(entryPaths, options = {}) {
   const violations = [];
   const opts = { ...DEFAULT_OPTIONS, ...options };
   for (const entry of entryPaths) {
-    const abs = resolve13(entry);
-    if (!existsSync19(abs)) {
+    const abs = resolve12(entry);
+    if (!existsSync18(abs)) {
       violations.push({
         file: abs,
         spec: entry,
@@ -1972,8 +1880,8 @@ function formatBrowserGraphViolations(violations) {
 }
 
 // src/graph/check.ts
-import { existsSync as existsSync20, readFileSync as readFileSync15 } from "fs";
-import { join as join17, resolve as resolve14 } from "path";
+import { existsSync as existsSync19, readFileSync as readFileSync14 } from "fs";
+import { join as join16, resolve as resolve13 } from "path";
 import { spawnSync as spawnSync2 } from "child_process";
 function defaultRunCommand(command, args, options) {
   return spawnSync2(command, args, {
@@ -1990,11 +1898,11 @@ function runKnip(repoRoot, knip, knipConfig, run, env) {
   if (knip === "never") {
     return step("knip", "skipped", true, "disabled by policy");
   }
-  const pkgPath = join17(repoRoot, "package.json");
-  if (!existsSync20(pkgPath)) {
+  const pkgPath = join16(repoRoot, "package.json");
+  if (!existsSync19(pkgPath)) {
     return step("knip", "skipped", true, "no package.json");
   }
-  const pkg = JSON.parse(readFileSync15(pkgPath, "utf8"));
+  const pkg = JSON.parse(readFileSync14(pkgPath, "utf8"));
   const scripts = pkg.scripts ?? {};
   const cmd = scripts["audit:redundancy"] ? "audit:redundancy" : scripts.knip ? "knip" : null;
   if (!cmd && !knipConfig) {
@@ -2011,7 +1919,7 @@ function runKnip(repoRoot, knip, knipConfig, run, env) {
   );
 }
 function runGraphCheck(repoRoot, options = {}) {
-  const root = resolve14(repoRoot);
+  const root = resolve13(repoRoot);
   const env = options.env ?? process.env;
   const run = options.run ?? defaultRunCommand;
   const policy = options.policyGraph ?? loadDependencyPolicyForRepo(root, env).manifest;
@@ -2026,6 +1934,7 @@ function runGraphCheck(repoRoot, options = {}) {
   if (cfg.browserEntries.length > 0) {
     const violations = checkBrowserSourceGraph(cfg.browserEntries, {
       preferBrowser: cfg.preferBrowser,
+      preferBrowserRootOnly: cfg.preferBrowserRootOnly,
       packageRoots: cfg.packageRoots
     });
     const ok = violations.length === 0;
@@ -2064,10 +1973,10 @@ function runGraphCheck(repoRoot, options = {}) {
     return { repoRoot: root, optedIn: true, steps, ok: false };
   }
   for (const configRel of cfg.dependencyCruiserConfig) {
-    const configAbs = join17(root, configRel);
-    if (!existsSync20(configAbs)) continue;
-    const hasScript = existsSync20(join17(root, "package.json"));
-    const pkg = hasScript ? JSON.parse(readFileSync15(join17(root, "package.json"), "utf8")) : { scripts: {} };
+    const configAbs = join16(root, configRel);
+    if (!existsSync19(configAbs)) continue;
+    const hasScript = existsSync19(join16(root, "package.json"));
+    const pkg = hasScript ? JSON.parse(readFileSync14(join16(root, "package.json"), "utf8")) : { scripts: {} };
     if (pkg.scripts?.["check:deps"]) {
       continue;
     }
@@ -2101,8 +2010,8 @@ function formatGraphCheckReport(report) {
   return lines.join("\n");
 }
 function runGraphSync(options) {
-  const anchor = resolve14(options.cwd);
-  const explicitPolicy = options.policyPath ? resolve14(anchor, options.policyPath) : void 0;
+  const anchor = resolve13(options.cwd);
+  const explicitPolicy = options.policyPath ? resolve13(anchor, options.policyPath) : void 0;
   const { path: policyPath, manifest } = loadDependencyPolicyForRepo(
     anchor,
     process.env,
@@ -2144,19 +2053,19 @@ ${formatGraphCheckReport(repo)}`);
 }
 
 // src/adopt/config.ts
-import { existsSync as existsSync21, readFileSync as readFileSync16 } from "fs";
-import { dirname as dirname6, resolve as resolve15 } from "path";
+import { existsSync as existsSync20, readFileSync as readFileSync15 } from "fs";
+import { dirname as dirname6, resolve as resolve14 } from "path";
 function expandPath(raw, baseDir) {
   if (raw.startsWith("~/")) {
-    return resolve15(process.env.HOME ?? "", raw.slice(2));
+    return resolve14(process.env.HOME ?? "", raw.slice(2));
   }
   if (raw.startsWith("~")) {
-    return resolve15(process.env.HOME ?? "", raw.slice(1));
+    return resolve14(process.env.HOME ?? "", raw.slice(1));
   }
-  return resolve15(baseDir, raw);
+  return resolve14(baseDir, raw);
 }
 function loadAdoptConfig(path) {
-  const raw = JSON.parse(readFileSync16(path, "utf8"));
+  const raw = JSON.parse(readFileSync15(path, "utf8"));
   if (!Array.isArray(raw.parents) || raw.parents.length === 0) {
     throw new Error('adopt config requires non-empty "parents" array');
   }
@@ -2164,7 +2073,7 @@ function loadAdoptConfig(path) {
 }
 function resolveAdoptConfig(configPath) {
   const config = loadAdoptConfig(configPath);
-  const base = dirname6(resolve15(configPath));
+  const base = dirname6(resolve14(configPath));
   const parents = [];
   for (const parent of config.parents) {
     parents.push(resolveAdoptParent(parent, base));
@@ -2181,21 +2090,21 @@ function resolveAdoptParent(parent, baseDir) {
   return { root, scopesPath };
 }
 function findParentForRepo(repoRoot, parents) {
-  const abs = resolve15(repoRoot);
+  const abs = resolve14(repoRoot);
   const matches = parents.filter((p) => abs === p.root || abs.startsWith(`${p.root}/`)).sort((a, b) => b.root.length - a.root.length);
   return matches[0];
 }
 function assertScopesFile(scopesPath) {
   if (!scopesPath) return void 0;
-  if (!existsSync21(scopesPath)) {
+  if (!existsSync20(scopesPath)) {
     throw new Error(`adopt scopes file not found: ${scopesPath}`);
   }
   return scopesPath;
 }
 
 // src/adopt/adopt-consumer.ts
-import { copyFileSync as copyFileSync2, existsSync as existsSync22, readFileSync as readFileSync17, writeFileSync as writeFileSync8 } from "fs";
-import { basename, dirname as dirname7, join as join18, relative as relative5, resolve as resolve16 } from "path";
+import { copyFileSync as copyFileSync2, existsSync as existsSync21, readFileSync as readFileSync16, writeFileSync as writeFileSync8 } from "fs";
+import { basename, dirname as dirname7, join as join17, relative as relative5, resolve as resolve15 } from "path";
 var PACKAGE_NAME = "foothold";
 var RETIRED_SCRIPT_NAMES = ["registry:ensure", "deps:install"];
 var RETIRED_INSTALL_SCRIPTS = {
@@ -2210,13 +2119,13 @@ function stripLegacyConsumerInstall(postinstall) {
 function resolveDependency(repoRoot, dependency, portalRoot) {
   if (!dependency.startsWith("portal:")) return dependency;
   const target = portalRoot ?? packageRootDir();
-  const rel = relative5(repoRoot, resolve16(target)).replace(/\\/g, "/");
+  const rel = relative5(repoRoot, resolve15(target)).replace(/\\/g, "/");
   if (!rel || rel === ".") return "portal:.";
   return rel.startsWith("..") ? `portal:${rel}` : `portal:./${rel}`;
 }
 function patchPackageJson(pkgPath, dependency, dryRun) {
-  const pkg = JSON.parse(readFileSync17(pkgPath, "utf8"));
-  const repoName = basename(resolve16(pkgPath, ".."));
+  const pkg = JSON.parse(readFileSync16(pkgPath, "utf8"));
+  const repoName = basename(resolve15(pkgPath, ".."));
   if (SKIP_REPO_NAMES.has(repoName) || pkg.name === PACKAGE_NAME) {
     return { changed: false, reason: "foothold package" };
   }
@@ -2275,22 +2184,22 @@ function patchPackageJson(pkgPath, dependency, dryRun) {
   return { changed: true };
 }
 function adoptConsumerRepo(repoRoot, options) {
-  const root = resolve16(repoRoot);
+  const root = resolve15(repoRoot);
   const name = basename(root);
   if (SKIP_REPO_NAMES.has(name)) {
     return { repoRoot: root, status: "skipped", reason: "excluded name" };
   }
-  const pkgPath = join18(root, "package.json");
-  if (!existsSync22(pkgPath)) {
+  const pkgPath = join17(root, "package.json");
+  if (!existsSync21(pkgPath)) {
     return { repoRoot: root, status: "skipped", reason: "no package.json" };
   }
   const parent = findParentForRepo(root, options.parents);
   if (!parent) {
     return { repoRoot: root, status: "skipped", reason: "not under a configured parent" };
   }
-  const scopesDest = join18(root, "consumer-scopes.json");
+  const scopesDest = join17(root, "consumer-scopes.json");
   const copyScopes = options.copyScopes === true || options.forceScopes === true;
-  if (copyScopes && (!existsSync22(scopesDest) || options.forceScopes)) {
+  if (copyScopes && (!existsSync21(scopesDest) || options.forceScopes)) {
     let scopesSrc;
     try {
       scopesSrc = assertScopesFile(parent.scopesPath);
@@ -2326,7 +2235,7 @@ function adoptConsumerRepo(repoRoot, options) {
 function adoptFromResolvedConfig(config, options) {
   const repos = /* @__PURE__ */ new Set();
   for (const parent of config.parents) {
-    if (!existsSync22(parent.root)) {
+    if (!existsSync21(parent.root)) {
       console.warn(`adopt: skipping missing parent ${parent.root}`);
       continue;
     }
@@ -2346,31 +2255,31 @@ function adoptFromResolvedConfig(config, options) {
 }
 
 // src/workspace/load.ts
-import { existsSync as existsSync23, readFileSync as readFileSync18 } from "fs";
-import { join as join19 } from "path";
+import { existsSync as existsSync22, readFileSync as readFileSync17 } from "fs";
+import { join as join18 } from "path";
 function resolveConsumerWorkspacePath(repoRoot, env = process.env, explicit) {
   if (explicit) return explicit;
-  if (env.CONSUMER_WORKSPACE_PATH && existsSync23(env.CONSUMER_WORKSPACE_PATH)) {
+  if (env.CONSUMER_WORKSPACE_PATH && existsSync22(env.CONSUMER_WORKSPACE_PATH)) {
     return env.CONSUMER_WORKSPACE_PATH;
   }
   const pkg = readConsumerInstallConfig(repoRoot);
   const fromPkg = pkg.consumerInstall?.workspace;
   if (fromPkg) {
-    const abs = join19(repoRoot, fromPkg);
-    if (existsSync23(abs)) return abs;
+    const abs = join18(repoRoot, fromPkg);
+    if (existsSync22(abs)) return abs;
   }
   const candidates = [
-    join19(repoRoot, "consumer-workspace.json"),
-    join19(repoRoot, "tooling/consumer-workspace.json"),
-    join19(repoRoot, "config/consumer-workspace.json")
+    join18(repoRoot, "consumer-workspace.json"),
+    join18(repoRoot, "tooling/consumer-workspace.json"),
+    join18(repoRoot, "config/consumer-workspace.json")
   ];
   for (const path of candidates) {
-    if (existsSync23(path)) return path;
+    if (existsSync22(path)) return path;
   }
   return null;
 }
 function loadConsumerWorkspaceManifest(path) {
-  return JSON.parse(readFileSync18(path, "utf8"));
+  return JSON.parse(readFileSync17(path, "utf8"));
 }
 function deriveCheckoutsFromScopes(manifest) {
   const byId = /* @__PURE__ */ new Map();
@@ -2469,12 +2378,12 @@ function satisfiesVersion(actualRaw, rangeRaw) {
 }
 
 // src/workspace/runtime.ts
-import { existsSync as existsSync24, readFileSync as readFileSync19 } from "fs";
-import { join as join20 } from "path";
+import { existsSync as existsSync23, readFileSync as readFileSync18 } from "fs";
+import { join as join19 } from "path";
 function readPackageRuntimeHints(repoRoot) {
-  const pkgPath = join20(repoRoot, "package.json");
-  if (!existsSync24(pkgPath)) return {};
-  const pkg = JSON.parse(readFileSync19(pkgPath, "utf8"));
+  const pkgPath = join19(repoRoot, "package.json");
+  if (!existsSync23(pkgPath)) return {};
+  const pkg = JSON.parse(readFileSync18(pkgPath, "utf8"));
   const out = {};
   if (pkg.engines?.node) out.node = pkg.engines.node;
   if (pkg.packageManager) out.packageManager = pkg.packageManager;
@@ -2556,8 +2465,8 @@ function checkRuntime(config, probe) {
 
 // src/workspace/doctor.ts
 import { spawnSync as spawnSync3 } from "child_process";
-import { existsSync as existsSync25, mkdirSync as mkdirSync4 } from "fs";
-import { dirname as dirname8, resolve as resolve17 } from "path";
+import { existsSync as existsSync24, mkdirSync as mkdirSync4 } from "fs";
+import { dirname as dirname8, resolve as resolve16 } from "path";
 function defaultRunCommand2(command, args, options) {
   return spawnSync3(command, args, {
     cwd: options.cwd,
@@ -2573,7 +2482,7 @@ function inspectCheckout(repoRoot, checkout, env = process.env) {
   const absolutePath = absoluteCheckoutPath(repoRoot, checkout, env);
   const required = checkout.required !== false;
   const marker = checkout.marker ?? "package.json";
-  if (!existsSync25(absolutePath)) {
+  if (!existsSync24(absolutePath)) {
     return {
       id: checkout.id,
       path: checkout.path,
@@ -2586,8 +2495,8 @@ function inspectCheckout(repoRoot, checkout, env = process.env) {
       message: `missing checkout at ${checkout.path}`
     };
   }
-  const markerPath = resolve17(absolutePath, marker);
-  if (!existsSync25(markerPath)) {
+  const markerPath = resolve16(absolutePath, marker);
+  if (!existsSync24(markerPath)) {
     return {
       id: checkout.id,
       path: checkout.path,
@@ -2620,7 +2529,7 @@ function cloneCheckout(repoRoot, checkout, env, run = defaultRunCommand2) {
     };
   }
   const absolutePath = absoluteCheckoutPath(repoRoot, checkout, env);
-  if (existsSync25(absolutePath)) {
+  if (existsSync24(absolutePath)) {
     return { ok: true, detail: `${checkout.id}: already present` };
   }
   mkdirSync4(dirname8(absolutePath), { recursive: true });
@@ -2707,7 +2616,7 @@ async function runProveSteps(repoRoot, prove, env, run) {
   return steps;
 }
 async function runDoctor(options = {}) {
-  const repoRoot = resolve17(options.repoRoot ?? process.cwd());
+  const repoRoot = resolve16(options.repoRoot ?? process.cwd());
   const env = { ...options.env ?? process.env };
   const run = options.runCommand ?? defaultRunCommand2;
   const resolved = resolveWorkspaceForRepo(repoRoot, env, options.workspacePath);
@@ -2800,8 +2709,8 @@ function formatDoctorReport(report) {
 
 // src/workspace/desk.ts
 import { spawnSync as spawnSync4 } from "child_process";
-import { existsSync as existsSync26, mkdirSync as mkdirSync5, readFileSync as readFileSync20 } from "fs";
-import { dirname as dirname9, join as join21, resolve as resolve18 } from "path";
+import { existsSync as existsSync25, mkdirSync as mkdirSync5, readFileSync as readFileSync19 } from "fs";
+import { dirname as dirname9, join as join20, resolve as resolve17 } from "path";
 import { parse as parseYaml } from "yaml";
 function defaultRun(command, args, options) {
   return spawnSync4(command, args, {
@@ -2812,22 +2721,22 @@ function defaultRun(command, args, options) {
   });
 }
 function resolveDeskReposPath(deskRoot, env = process.env, explicit) {
-  if (explicit) return resolve18(explicit);
-  if (env.DESK_REPOS_PATH && existsSync26(env.DESK_REPOS_PATH)) {
+  if (explicit) return resolve17(explicit);
+  if (env.DESK_REPOS_PATH && existsSync25(env.DESK_REPOS_PATH)) {
     return env.DESK_REPOS_PATH;
   }
   const candidates = [
-    join21(deskRoot, "desk.repos.yaml"),
-    join21(deskRoot, "desk.repos.yml"),
-    join21(deskRoot, ".desk.repos.yaml")
+    join20(deskRoot, "desk.repos.yaml"),
+    join20(deskRoot, "desk.repos.yml"),
+    join20(deskRoot, ".desk.repos.yaml")
   ];
   for (const path of candidates) {
-    if (existsSync26(path)) return path;
+    if (existsSync25(path)) return path;
   }
   return null;
 }
 function loadDeskReposFile(path) {
-  const raw = parseYaml(readFileSync20(path, "utf8"));
+  const raw = parseYaml(readFileSync19(path, "utf8"));
   if (!raw || typeof raw !== "object" || !raw.repositories) {
     throw new Error(`desk file missing repositories: map (${path})`);
   }
@@ -2837,7 +2746,7 @@ function listDeskRepos(file) {
   return Object.entries(file.repositories).map(([path, entry]) => ({ path, entry })).sort((a, b) => a.path.localeCompare(b.path));
 }
 function inspectDeskRepo(deskRoot, relPath, entry) {
-  const absolutePath = resolve18(deskRoot, relPath);
+  const absolutePath = resolve17(deskRoot, relPath);
   if (entry.type && entry.type !== "git") {
     return {
       path: relPath,
@@ -2848,7 +2757,7 @@ function inspectDeskRepo(deskRoot, relPath, entry) {
       message: `unsupported type ${entry.type} (only git)`
     };
   }
-  if (!existsSync26(absolutePath)) {
+  if (!existsSync25(absolutePath)) {
     return {
       path: relPath,
       absolutePath,
@@ -2858,7 +2767,7 @@ function inspectDeskRepo(deskRoot, relPath, entry) {
       message: "missing"
     };
   }
-  if (!existsSync26(join21(absolutePath, ".git"))) {
+  if (!existsSync25(join20(absolutePath, ".git"))) {
     return {
       path: relPath,
       absolutePath,
@@ -2920,7 +2829,7 @@ function updateGit(absolutePath, entry, env, run) {
   return { ok: true, detail: `checked out ${entry.version}` };
 }
 function syncDesk(options = {}) {
-  const deskRoot = resolve18(options.deskRoot ?? process.cwd());
+  const deskRoot = resolve17(options.deskRoot ?? process.cwd());
   const env = options.env ?? process.env;
   const run = options.runCommand ?? defaultRun;
   const doClone = options.clone !== false;
@@ -3073,10 +2982,6 @@ export {
   alignManyRepos,
   formatDepAlignReport,
   runDepsSync,
-  DEFAULT_GRAPH_SCRIPTS,
-  resolveConsumerGraphPath,
-  loadConsumerGraphManifest,
-  resolveGraphConfigForRepo,
   checkBrowserSourceGraph,
   formatBrowserGraphViolations,
   runGraphCheck,

@@ -437,6 +437,122 @@ function manifestOrEmpty(manifest) {
   return manifest ?? EMPTY_MANIFEST;
 }
 
+// src/graph/discover.ts
+import { existsSync as existsSync4, readFileSync as readFileSync4 } from "fs";
+import { join as join4, resolve as resolve3 } from "path";
+var DEFAULT_GRAPH_SCRIPTS = [
+  "check:graph",
+  "check:deps",
+  "check:browser-graph",
+  "deps:layers"
+];
+var CONSUMER_GRAPH_CANDIDATES = [
+  "consumer-graph.json",
+  "tooling/consumer-graph.json",
+  ".github/foothold/consumer-graph.json",
+  "config/consumer-graph.json"
+];
+var DEFAULT_DEPCRUISE_CONFIGS = [
+  "config/dependency-cruiser.mjs",
+  "config/dependency-cruiser.cjs",
+  "tooling/dependency-cruiser.mjs"
+];
+function resolveConsumerGraphPath(repoRoot) {
+  const root = resolve3(repoRoot);
+  for (const rel of CONSUMER_GRAPH_CANDIDATES) {
+    const path = join4(root, rel);
+    if (existsSync4(path)) return path;
+  }
+  return null;
+}
+function loadConsumerGraphManifest(path) {
+  return JSON.parse(readFileSync4(path, "utf8"));
+}
+function mergeStringLists(...lists) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const list of lists) {
+    if (!list) continue;
+    for (const item of list) {
+      if (seen.has(item)) continue;
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+}
+function knipMode(repo, desk) {
+  if (repo?.knip != null) return repo.knip;
+  if (desk?.knip != null) return desk.knip;
+  return "if-present";
+}
+function resolveGraphConfigForRepo(repoRoot, deskPolicy, explicitRepoGraph) {
+  const root = resolve3(repoRoot);
+  const repoGraphPath = resolveConsumerGraphPath(root);
+  const repoGraph = explicitRepoGraph ?? (repoGraphPath ? loadConsumerGraphManifest(repoGraphPath) : null);
+  const deskGraph = deskPolicy?.graph ?? null;
+  const pkgPath = join4(root, "package.json");
+  let pkgScripts = {};
+  if (existsSync4(pkgPath)) {
+    const pkg = JSON.parse(readFileSync4(pkgPath, "utf8"));
+    pkgScripts = pkg.scripts ?? {};
+  }
+  const browserEntries = mergeStringLists(
+    deskGraph?.browserEntries,
+    repoGraph?.browserEntries
+  ).map((e) => resolve3(root, e));
+  const preferBrowser = repoGraph?.preferBrowser ?? deskGraph?.preferBrowser ?? true;
+  const preferBrowserRootOnly = repoGraph?.preferBrowserRootOnly ?? deskGraph?.preferBrowserRootOnly ?? true;
+  const resolveByPackage = {
+    ...deskGraph?.resolveByPackage ?? {},
+    ...repoGraph?.resolveByPackage ?? {}
+  };
+  const packageRoots = {};
+  const mergeRoots = (map) => {
+    if (!map) return;
+    for (const [name, rel] of Object.entries(map)) {
+      packageRoots[name] = resolve3(root, rel);
+    }
+  };
+  mergeRoots(deskGraph?.packageRoots);
+  mergeRoots(repoGraph?.packageRoots);
+  if (preferBrowser) {
+    for (const packageName of Object.keys(packageRoots)) {
+      if (resolveByPackage[packageName] != null) continue;
+      resolveByPackage[packageName] = {
+        preferBrowser: true,
+        preferBrowserRootOnly
+      };
+    }
+  }
+  const knipConfigRel = repoGraph?.knipConfig ?? deskGraph?.knipConfig ?? null;
+  const knipConfig = knipConfigRel ? resolve3(root, knipConfigRel) : null;
+  const scriptNames = mergeStringLists(
+    deskGraph?.scripts,
+    repoGraph?.scripts,
+    deskGraph?.scripts == null && repoGraph?.scripts == null ? [...DEFAULT_GRAPH_SCRIPTS] : void 0
+  );
+  const depCruise = mergeStringLists(
+    typeof deskGraph?.dependencyCruiserConfig === "string" ? [deskGraph.dependencyCruiserConfig] : deskGraph?.dependencyCruiserConfig,
+    typeof repoGraph?.dependencyCruiserConfig === "string" ? [repoGraph.dependencyCruiserConfig] : repoGraph?.dependencyCruiserConfig,
+    ...DEFAULT_DEPCRUISE_CONFIGS.map((c) => existsSync4(join4(root, c)) ? [c] : void 0)
+  );
+  const hasCheckGraphScript = Boolean(pkgScripts["check:graph"]?.includes("foothold graph"));
+  const optedIn = browserEntries.length > 0 || repoGraphPath != null || hasCheckGraphScript || scriptNames.some((name) => pkgScripts[name] != null) || depCruise.length > 0;
+  return {
+    optedIn,
+    browserEntries,
+    preferBrowser,
+    preferBrowserRootOnly,
+    resolveByPackage,
+    packageRoots,
+    knipConfig: knipConfig && existsSync4(knipConfig) ? knipConfig : null,
+    scripts: scriptNames.filter((name) => pkgScripts[name] != null),
+    knip: knipMode(repoGraph, deskGraph),
+    dependencyCruiserConfig: depCruise.filter((c) => existsSync4(join4(root, c)))
+  };
+}
+
 export {
   packageRootDir,
   bundledExampleManifestPath,
@@ -466,5 +582,9 @@ export {
   resolveSiblingInstallPath,
   isRegistryOnly,
   scopePatternFromManifest,
-  manifestOrEmpty
+  manifestOrEmpty,
+  DEFAULT_GRAPH_SCRIPTS,
+  resolveConsumerGraphPath,
+  loadConsumerGraphManifest,
+  resolveGraphConfigForRepo
 };

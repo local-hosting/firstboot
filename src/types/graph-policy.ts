@@ -1,5 +1,12 @@
 /** Desk / repo policy for import-graph guardrails (complements semver `deps sync`). */
 
+import type { ResolvePackageExportOptions } from '@westlane/vite-resolver'
+
+export type ConsumerPackageResolvePolicy = Pick<
+  ResolvePackageExportOptions,
+  'preferBrowser' | 'preferDevelopment' | 'preferBrowserRootOnly'
+>
+
 export type DependencyGraphPolicy = {
   _doc?: string
   /**
@@ -11,6 +18,10 @@ export type DependencyGraphPolicy = {
   browserEntries?: string[]
   /** Resolve scoped imports with package.json `browser` conditions (default true). */
   preferBrowser?: boolean
+  /** When true (default), only package roots use `browser` export conditions, not subpaths. */
+  preferBrowserRootOnly?: boolean
+  /** Vite portal export-map overrides per package (also used by `foothold/vite`). */
+  resolveByPackage?: Record<string, ConsumerPackageResolvePolicy>
   /** Portal sibling roots: package name → path relative to repo root. */
   packageRoots?: Record<string, string>
   /** Relative path to knip config when `yarn knip` has no script args. */
@@ -34,6 +45,8 @@ export type ConsumerGraphManifest = {
   _doc?: string
   browserEntries?: string[]
   preferBrowser?: boolean
+  preferBrowserRootOnly?: boolean
+  resolveByPackage?: Record<string, ConsumerPackageResolvePolicy>
   packageRoots?: Record<string, string>
   knipConfig?: string
   scripts?: string[]

@@ -39,14 +39,14 @@ import {
   scanManyRepos,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-JE3KU2HV.js";
+} from "./chunk-Y54FGS5A.js";
 import {
   bundledExampleBrandScanPath,
   bundledExampleDependencyPolicyPath,
   bundledExampleManifestPath,
   packageRootDir,
   resolveOrgScanConfigPath
-} from "./chunk-2OMFA7HO.js";
+} from "./chunk-AS75UQMR.js";
 
 // src/cli.ts
 import { copyFileSync, mkdirSync } from "fs";

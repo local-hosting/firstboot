@@ -12,6 +12,8 @@ export type BrowserGraphViolation = {
 export type BrowserGraphCheckOptions = {
   /** Match Vite consumer graphs — default true. */
   preferBrowser?: boolean
+  /** Only apply `preferBrowser` to exact package root specifiers (not subpaths). */
+  preferBrowserRootOnly?: boolean
   /** Portal / sibling package roots keyed by package name (absolute paths). */
   packageRoots?: Readonly<Record<string, string>>
 }
@@ -152,11 +154,16 @@ function resolveScopedPackageImport(
   if (!packageRoot) return null
 
   const preferBrowser = options.preferBrowser ?? DEFAULT_OPTIONS.preferBrowser
+  const preferBrowserRootOnly = options.preferBrowserRootOnly ?? true
   const fsPath = resolvePackageExport(
     {
       packageName,
       packageRoot,
-      resolve: { preferBrowser, preferBuilt: !preferBrowser },
+      resolve: {
+        preferBrowser,
+        preferBrowserRootOnly,
+        preferBuilt: false,
+      },
     },
     specifier,
   )

@@ -1,5 +1,4 @@
 import {
-  DEFAULT_GRAPH_SCRIPTS,
   POLICY_BLOCKS,
   adoptConsumerRepo,
   adoptFromResolvedConfig,
@@ -36,7 +35,6 @@ import {
   loadAdoptConfig,
   loadBrandScanForRepo,
   loadBrandScanManifest,
-  loadConsumerGraphManifest,
   loadConsumerWorkspaceManifest,
   loadDependencyPolicyForRepo,
   loadDependencyPolicyManifest,
@@ -55,12 +53,10 @@ import {
   resolveAdoptConfig,
   resolveAdoptConfigEnv,
   resolveBrandScanPath,
-  resolveConsumerGraphPath,
   resolveConsumerWorkspacePath,
   resolveDepsPolicyEnv,
   resolveDeskRepoRoots,
   resolveDeskReposPath,
-  resolveGraphConfigForRepo,
   resolveRootsFromConfig,
   resolveScanConfigEnv,
   resolveSiblingForInstall,
@@ -79,8 +75,9 @@ import {
   scopedRegistriesFromManifest,
   syncDesk,
   writeConsumerRegistryFiles
-} from "./chunk-JE3KU2HV.js";
+} from "./chunk-Y54FGS5A.js";
 import {
+  DEFAULT_GRAPH_SCRIPTS,
   bundledExampleDependencyPolicyPath,
   bundledExampleManifestPath,
   consumerOrgFolderName,
@@ -90,13 +87,16 @@ import {
   findOrgFolder,
   isRegistryOnly,
   listDeclaredScopedDeps,
+  loadConsumerGraphManifest,
   loadConsumerScopesForRepo,
   loadConsumerScopesManifest,
   manifestOrEmpty,
   orgNamedDependencyPolicyCandidates,
   parseScopedPackageName,
+  resolveConsumerGraphPath,
   resolveConsumerScopesPath,
   resolveDependencyPolicyPath,
+  resolveGraphConfigForRepo,
   resolveNamedPackageInCheckout,
   resolveNpmrcTemplatePath,
   resolveOrgScanConfigPath,
@@ -105,7 +105,7 @@ import {
   resolveYarnrcTemplatePath,
   scopePatternFromManifest,
   userConsumerScopesCandidates
-} from "./chunk-2OMFA7HO.js";
+} from "./chunk-AS75UQMR.js";
 export {
   DEFAULT_GRAPH_SCRIPTS,
   POLICY_BLOCKS,

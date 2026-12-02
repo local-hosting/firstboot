@@ -122,6 +122,7 @@ export function runGraphCheck(
   if (cfg.browserEntries.length > 0) {
     const violations = checkBrowserSourceGraph(cfg.browserEntries, {
       preferBrowser: cfg.preferBrowser,
+      preferBrowserRootOnly: cfg.preferBrowserRootOnly,
       packageRoots: cfg.packageRoots,
     })
   const ok = violations.length === 0

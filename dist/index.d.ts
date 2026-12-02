@@ -1,3 +1,4 @@
+import { ResolvePackageExportOptions } from '@westlane/vite-resolver';
 import { SpawnSyncReturns } from 'node:child_process';
 
 type ConsumerScopesManifest = {
@@ -126,6 +127,8 @@ declare function resolveScanConfigEnv(env?: NodeJS.ProcessEnv): string | undefin
 declare function resolveDepsPolicyEnv(env?: NodeJS.ProcessEnv): string | undefined;
 
 /** Desk / repo policy for import-graph guardrails (complements semver `deps sync`). */
+
+type ConsumerPackageResolvePolicy = Pick<ResolvePackageExportOptions, 'preferBrowser' | 'preferDevelopment' | 'preferBrowserRootOnly'>;
 type DependencyGraphPolicy = {
     _doc?: string;
     /**
@@ -137,6 +140,10 @@ type DependencyGraphPolicy = {
     browserEntries?: string[];
     /** Resolve scoped imports with package.json `browser` conditions (default true). */
     preferBrowser?: boolean;
+    /** When true (default), only package roots use `browser` export conditions, not subpaths. */
+    preferBrowserRootOnly?: boolean;
+    /** Vite portal export-map overrides per package (also used by `foothold/vite`). */
+    resolveByPackage?: Record<string, ConsumerPackageResolvePolicy>;
     /** Portal sibling roots: package name → path relative to repo root. */
     packageRoots?: Record<string, string>;
     /** Relative path to knip config when `yarn knip` has no script args. */
@@ -159,6 +166,8 @@ type ConsumerGraphManifest = {
     _doc?: string;
     browserEntries?: string[];
     preferBrowser?: boolean;
+    preferBrowserRootOnly?: boolean;
+    resolveByPackage?: Record<string, ConsumerPackageResolvePolicy>;
     packageRoots?: Record<string, string>;
     knipConfig?: string;
     scripts?: string[];
@@ -273,6 +282,8 @@ type BrowserGraphViolation = {
 type BrowserGraphCheckOptions = {
     /** Match Vite consumer graphs — default true. */
     preferBrowser?: boolean;
+    /** Only apply `preferBrowser` to exact package root specifiers (not subpaths). */
+    preferBrowserRootOnly?: boolean;
     /** Portal / sibling package roots keyed by package name (absolute paths). */
     packageRoots?: Readonly<Record<string, string>>;
 };
@@ -286,6 +297,8 @@ type ResolvedGraphConfig = {
     optedIn: boolean;
     browserEntries: string[];
     preferBrowser: boolean;
+    preferBrowserRootOnly: boolean;
+    resolveByPackage: Record<string, ConsumerPackageResolvePolicy>;
     packageRoots: Record<string, string>;
     knipConfig: string | null;
     scripts: string[];
